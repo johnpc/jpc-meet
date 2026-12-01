@@ -82,3 +82,28 @@ describe("SpotlightLayout", () => {
     expect(readLayout().order).toEqual(["attendee:a", "attendee:b", "local"]);
   });
 });
+
+describe("SpotlightLayout — pinned chip semantics", () => {
+  const withShare: StageTile[] = [
+    { key: "content", kind: "content", name: "Ada's screen", attendeeId: "a", tileId: 9, isSharing: true, paused: false },
+    ...tiles,
+  ];
+
+  it("does not call an automatic share spotlight Pinned, but does after an explicit pin", () => {
+    connectFakeMeeting();
+    renderInMeeting(
+      <>
+        <LayoutSeed keys={withShare.map((t) => t.key)} />
+        <LayoutProbe />
+        <SpotlightLayout tiles={withShare} spotlightKey="content" />
+      </>,
+    );
+    expect(readLayout().spotlightSource).toBe("content");
+    expect(screen.queryByTestId("tile-pinned")).not.toBeInTheDocument();
+    const main = within(screen.getByTestId("stage-spotlight").querySelector(".stage-main") as HTMLElement);
+    expect(main.getByRole("button", { name: /^Unpin/ })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(within(screen.getByTestId("stage-filmstrip")).getAllByRole("button", { name: /^Pin/ })[0]);
+    expect(readLayout().spotlightSource).toBe("user");
+  });
+});

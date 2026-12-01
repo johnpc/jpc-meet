@@ -82,13 +82,13 @@ describe("isScreenShareSupported", () => {
 
 describe("shareButtonLabel", () => {
   it("says unavailable when unsupported regardless of status", () => {
-    expect(shareButtonLabel({ kind: "local", paused: false }, false)).toBe("Share unavailable");
+    expect(shareButtonLabel({ kind: "local", paused: false }, false)).toBe("Unavailable");
   });
 
   it("mirrors the share status when supported", () => {
-    expect(shareButtonLabel({ kind: "idle" }, true)).toBe("Share screen");
-    expect(shareButtonLabel({ kind: "remote", attendeeId: "x" }, true)).toBe("Share screen");
+    expect(shareButtonLabel({ kind: "idle" }, true)).toBe("Share");
+    expect(shareButtonLabel({ kind: "remote", attendeeId: "x" }, true)).toBe("Share");
     expect(shareButtonLabel({ kind: "starting" }, true)).toBe("Starting…");
-    expect(shareButtonLabel({ kind: "local", paused: true }, true)).toBe("Stop sharing");
+    expect(shareButtonLabel({ kind: "local", paused: true }, true)).toBe("Sharing");
   });
 });

@@ -79,7 +79,7 @@ describe("MeetingControlBar", () => {
     it("explains that sharing is unavailable in a browser without screen capture", () => {
       connectFakeMeeting();
       renderBar();
-      expect(shareWrapper()).toHaveTextContent("Share unavailable");
+      expect(shareWrapper()).toHaveTextContent("Unavailable");
       expect(shareWrapper()).toHaveAttribute("aria-disabled", "true");
       clickShare();
       expect(screen.getByRole("alert")).toHaveTextContent("This browser can't share its screen");
@@ -91,17 +91,17 @@ describe("MeetingControlBar", () => {
       supportScreenShare();
       connectFakeMeeting();
       renderBar();
-      expect(shareWrapper()).toHaveTextContent("Share screen");
+      expect(shareWrapper()).toHaveTextContent("Share");
       expect(shareWrapper()).toHaveAttribute("aria-pressed", "false");
 
       // Chime renders the label twice (button + caption), so match on the wrapper's text.
       clickShare();
       expect(shareWrapper()).toHaveTextContent("Starting…");
-      await waitFor(() => expect(shareWrapper()).toHaveTextContent("Stop sharing"));
+      await waitFor(() => expect(shareWrapper()).toHaveTextContent("Sharing"));
       expect(shareWrapper()).toHaveAttribute("aria-pressed", "true");
 
       clickShare();
-      await waitFor(() => expect(shareWrapper()).toHaveTextContent("Share screen"));
+      await waitFor(() => expect(shareWrapper()).toHaveTextContent("Share"));
       expect(shareWrapper()).toHaveAttribute("aria-pressed", "false");
     });
 
@@ -112,7 +112,7 @@ describe("MeetingControlBar", () => {
       renderBar();
       clickShare();
       expect(await screen.findByRole("alert")).toHaveTextContent("Screen share was cancelled or blocked");
-      expect(shareWrapper()).toHaveTextContent("Share screen");
+      expect(shareWrapper()).toHaveTextContent("Share");
     });
   });
 

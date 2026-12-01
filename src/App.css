@@ -69,8 +69,8 @@ body,
 
 .fake-badge {
   position: fixed;
-  top: 6px;
-  right: 8px;
+  top: 8px;
+  right: 14px;
   z-index: 50;
   font-size: 11px;
   font-weight: 600;
@@ -374,7 +374,7 @@ body,
   border-radius: 999px;
 }
 
-.presenter-dot--paused {
+.presenter-banner .presenter-dot--paused {
   background: #ffb300;
   animation: none;
 }
@@ -483,11 +483,22 @@ body,
 }
 
 /* Narrow tiles: badges become dots, "(You)" goes, the name keeps its room. */
-@container (max-width: 260px) {
+@container (max-width: 180px) {
   .tile-nameplate .tile-you {
     display: none;
   }
+}
 
+@container (max-width: 220px) {
+  .tile .tile-nameplate {
+    font-size: 10px;
+    padding: 2px 6px;
+    left: 6px;
+    bottom: 6px;
+  }
+}
+
+@container (max-width: 260px) {
   .tile-nameplate .tile-badge,
   .tile-nameplate .tile-pinned {
     font-size: 0;
@@ -769,8 +780,9 @@ body,
 [data-count]:not([data-count="0"])::after {
   content: attr(data-count);
   position: absolute;
-  top: 2px;
-  right: calc(50% - 22px);
+  top: 0;
+  right: calc(50% - 28px);
+  box-shadow: 0 0 0 2px #fff;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -815,6 +827,16 @@ body,
   border-radius: 12px;
   padding: 8px;
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+}
+
+.more-controls-panel .ch-control-bar-item-label {
+  white-space: nowrap;
+}
+
+.more-controls-panel [data-testid="control-bar-item"] {
+  width: auto;
+  min-width: 80px;
+  padding: 0 10px;
 }
 
 .more-controls-panel > div {
@@ -873,11 +895,6 @@ body,
   .stage-grid--fit {
     align-content: start;
   }
-
-  .toast:not(.toast--info) {
-    top: 56px;
-    bottom: auto;
-  }
 }
 
 .side-panel-body {
@@ -887,7 +904,7 @@ body,
 /* Compact control bar: icons only, evenly spread, nothing clipped. */
 @media (max-width: 600px) {
   :root {
-    --control-bar-h: 64px;
+    --control-bar-h: 72px;
   }
 
   .control-bar-wrapper > div {
@@ -902,15 +919,18 @@ body,
   }
 
   .control-bar-wrapper .ch-control-bar-item-label {
-    display: none;
+    font-size: 10px;
+    line-height: 1.1;
+    white-space: nowrap;
+    max-width: 100%;
   }
 
   .control-bar-wrapper .ch-control-bar-item-caret {
     display: none;
   }
 
-  .more-controls-panel .ch-control-bar-item-label {
-    display: block;
+  .control-bar-wrapper [data-testid="control-bar-item"] {
+    padding: 0 2px;
   }
 }
 

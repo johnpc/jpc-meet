@@ -5,23 +5,41 @@ interface TileToolbarProps {
   tileKey: string;
   name: string;
   isSpotlight: boolean;
+  isPinned?: boolean;
   index: number;
   count: number;
 }
 
 /** Per-tile actions. Visible on hover/focus; always reachable by keyboard. */
-export function TileToolbar({ tileKey, name, isSpotlight, index, count }: TileToolbarProps): JSX.Element {
+export function TileToolbar({
+  tileKey,
+  name,
+  isSpotlight,
+  isPinned = isSpotlight,
+  index,
+  count,
+}: TileToolbarProps): JSX.Element {
   const { dispatch } = useLayoutContext();
-  const pinLabel = isSpotlight ? `Unpin ${name}` : `Pin ${name} to the main view`;
+  const pinLabel = isSpotlight
+    ? `Unpin ${name}`
+    : `Pin ${name} to the main view`;
   return (
-    <div className="tile-toolbar" role="toolbar" aria-label={`${name} tile actions`}>
+    <div
+      className="tile-toolbar"
+      role="toolbar"
+      aria-label={`${name} tile actions`}
+    >
       <button
         type="button"
-        className={`tile-action ${isSpotlight ? "tile-action--active" : ""}`}
+        className={`tile-action ${isPinned ? "tile-action--active" : ""}`}
         aria-label={pinLabel}
-        aria-pressed={isSpotlight}
+        aria-pressed={isPinned}
         title={pinLabel}
-        onClick={() => dispatch(isSpotlight ? { type: "UNPIN" } : { type: "PIN", key: tileKey })}
+        onClick={() =>
+          dispatch(
+            isSpotlight ? { type: "UNPIN" } : { type: "PIN", key: tileKey },
+          )
+        }
       >
         <Pin />
       </button>

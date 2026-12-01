@@ -10,7 +10,7 @@ function makeShare(overrides: Partial<UseScreenShareResult> = {}): UseScreenShar
     status: { kind: "idle" },
     notice: null,
     supported: true,
-    label: "Share screen",
+    label: "Share",
     toggle: vi.fn(async () => {}),
     togglePause: vi.fn(),
     dismissNotice: vi.fn(),
@@ -30,27 +30,27 @@ function renderButton(share: UseScreenShareResult): HTMLElement {
 describe("ShareButton", () => {
   it("shows the machine's label and is not pressed while idle", () => {
     const item = renderButton(makeShare());
-    expect(screen.getByRole("button", { name: "Share screen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
     expect(item).toHaveAttribute("aria-pressed", "false");
     expect(item).toHaveAttribute("aria-disabled", "false");
   });
 
   it("is pressed while you are sharing", () => {
-    const item = renderButton(makeShare({ status: { kind: "local", paused: false }, label: "Stop sharing" }));
-    expect(screen.getByRole("button", { name: "Stop sharing" })).toBeInTheDocument();
+    const item = renderButton(makeShare({ status: { kind: "local", paused: false }, label: "Sharing" }));
+    expect(screen.getByRole("button", { name: "Sharing" })).toBeInTheDocument();
     expect(item).toHaveAttribute("aria-pressed", "true");
   });
 
   it("is marked disabled for assistive tech when sharing is unsupported", () => {
-    const item = renderButton(makeShare({ supported: false, label: "Share unavailable" }));
-    expect(screen.getByRole("button", { name: "Share unavailable" })).toBeInTheDocument();
+    const item = renderButton(makeShare({ supported: false, label: "Unavailable" }));
+    expect(screen.getByRole("button", { name: "Unavailable" })).toBeInTheDocument();
     expect(item).toHaveAttribute("aria-disabled", "true");
   });
 
   it("toggles the share when clicked", () => {
     const share = makeShare();
     renderButton(share);
-    fireEvent.click(screen.getByRole("button", { name: "Share screen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(share.toggle).toHaveBeenCalledTimes(1);
   });
 });

@@ -24,7 +24,7 @@ describe("useScreenShare", () => {
     connectFakeMeeting();
     const { result } = renderHook(() => useScreenShare(), { wrapper: MeetingProviders });
     expect(result.current.supported).toBe(false);
-    expect(result.current.label).toBe("Share unavailable");
+    expect(result.current.label).toBe("Unavailable");
     await act(() => result.current.toggle());
     expect(result.current.notice).toBe("unsupported");
     expect(fakeStore.getSnapshot().contentShare).toBeNull();
@@ -51,7 +51,7 @@ describe("useScreenShare", () => {
       await pending;
     });
     expect(result.current.status).toEqual({ kind: "local", paused: false });
-    expect(result.current.label).toBe("Stop sharing");
+    expect(result.current.label).toBe("Sharing");
 
     act(() => result.current.togglePause());
     expect(result.current.status).toEqual({ kind: "local", paused: true });

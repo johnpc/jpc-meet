@@ -28,9 +28,9 @@ Feature: Screen sharing
 
   Scenario: Sharing my own screen, pausing and stopping
     Given I start a meeting with the "pair" scenario
-    Then the share button says "Share screen"
+    Then the share button says "Share"
     When I click the share button
-    Then the share button says "Stop sharing"
+    Then the share button says "Sharing"
     And the presenter banner says "You're presenting your screen"
     And the shared screen is in the spotlight
     When I click "Pause" in the presenter banner
@@ -39,7 +39,7 @@ Feature: Screen sharing
     When I click "Resume" in the presenter banner
     Then the presenter banner says "You're presenting your screen"
     When I click "Stop sharing" in the presenter banner
-    Then the share button says "Share screen"
+    Then the share button says "Share"
     And there is no presenter banner
     And the layout mode is "grid"
 
@@ -47,6 +47,6 @@ Feature: Screen sharing
     Given I start a meeting with the "denied" scenario
     When I click the share button
     Then I see a share notice saying "cancelled or blocked"
-    And the share button says "Share screen"
+    And the share button says "Share"
     When I dismiss the share notice
     Then there is no share notice

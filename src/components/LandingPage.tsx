@@ -78,7 +78,9 @@ export const LandingPage = ({
           gap={tokens.space.small}
           textAlign="center"
         >
-          <Heading level={2}>Video Conferencing Made Simple</Heading>
+          <Heading level={2} style={{ textWrap: "balance" }}>
+            Video Conferencing Made Simple
+          </Heading>
           <Text
             fontSize={tokens.fontSizes.large}
             color={tokens.colors.font.secondary}

@@ -54,9 +54,16 @@ describe("Tile", () => {
     expect(screen.queryByText("(You)")).not.toBeInTheDocument();
   });
 
-  it("shows a persistent Pinned chip on the spotlight tile", () => {
+  it("shows a persistent Pinned chip only for an explicit user pin", () => {
     renderTile({ isSpotlight: true, variant: "stage" });
     expect(screen.getByTestId("tile-pinned")).toHaveTextContent("Pinned");
+  });
+
+  it("does not call an automatic share spotlight 'pinned'", () => {
+    renderTile({ tile: screenTile, index: 2, isSpotlight: true, isPinned: false, variant: "stage" });
+    expect(screen.queryByTestId("tile-pinned")).not.toBeInTheDocument();
+    const pin = screen.getByRole("button", { name: /^Unpin/ });
+    expect(pin).toHaveAttribute("aria-pressed", "false");
   });
 
   it("dims a paused share and says so", () => {

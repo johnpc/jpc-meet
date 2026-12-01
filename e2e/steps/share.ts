@@ -18,7 +18,7 @@ When("screen sharing permission will be denied", async ({ fake }) => {
 });
 
 Then("the share button says {string}", async ({ page }, label: string) => {
-  await expect(page.getByTestId("share-button")).toContainText(label);
+  await expect(page.getByTestId("share-button").locator(".ch-control-bar-item-label")).toHaveText(label);
 });
 
 Then("the presenter banner says {string}", async ({ page }, text: string) => {

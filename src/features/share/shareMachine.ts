@@ -46,13 +46,13 @@ export function isScreenShareSupported(nav: Pick<Navigator, "mediaDevices"> = na
 }
 
 export function shareButtonLabel(status: ShareStatus, supported: boolean): string {
-  if (!supported) return "Share unavailable";
+  if (!supported) return "Unavailable";
   switch (status.kind) {
     case "local":
-      return "Stop sharing";
+      return "Sharing";
     case "starting":
       return "Starting…";
     default:
-      return "Share screen";
+      return "Share";
   }
 }

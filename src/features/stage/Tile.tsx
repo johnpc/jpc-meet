@@ -11,13 +11,25 @@ interface TileProps {
   index: number;
   count: number;
   isSpotlight: boolean;
+  /** True only for an explicit user pin (not an automatic share spotlight). */
+  isPinned?: boolean;
   variant: "grid" | "stage" | "strip";
   style?: CSSProperties;
   drag?: DragHandlers;
   dragState?: "dragging" | "over" | null;
 }
 
-export function Tile({ tile, index, count, isSpotlight, variant, style, drag, dragState }: TileProps): JSX.Element {
+export function Tile({
+  tile,
+  index,
+  count,
+  isSpotlight,
+  isPinned = isSpotlight,
+  variant,
+  style,
+  drag,
+  dragState,
+}: TileProps): JSX.Element {
   const { dispatch } = useLayoutContext();
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -30,7 +42,9 @@ export function Tile({ tile, index, count, isSpotlight, variant, style, drag, dr
       dispatch({ type: "MOVE", key: tile.key, direction: 1 });
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      dispatch(isSpotlight ? { type: "UNPIN" } : { type: "PIN", key: tile.key });
+      dispatch(
+        isSpotlight ? { type: "UNPIN" } : { type: "PIN", key: tile.key },
+      );
     }
   };
 
@@ -57,7 +71,11 @@ export function Tile({ tile, index, count, isSpotlight, variant, style, drag, dr
       data-tile-key={tile.key}
       data-tile-kind={tile.kind}
       onKeyDown={onKeyDown}
-      onDoubleClick={() => dispatch(isSpotlight ? { type: "UNPIN" } : { type: "PIN", key: tile.key })}
+      onDoubleClick={() =>
+        dispatch(
+          isSpotlight ? { type: "UNPIN" } : { type: "PIN", key: tile.key },
+        )
+      }
       {...drag}
     >
       <TileMedia tile={tile} />
@@ -69,16 +87,29 @@ export function Tile({ tile, index, count, isSpotlight, variant, style, drag, dr
       <div className="tile-nameplate">
         <span className="tile-name">{tile.name}</span>
         {tile.kind === "local" && <span className="tile-you">(You)</span>}
-        {tile.kind !== "content" && tile.isSharing && <span className="tile-badge">Presenting</span>}
-        {isSpotlight && (
-          <span className="tile-pinned" data-testid="tile-pinned" title="Pinned">
+        {tile.kind !== "content" && tile.isSharing && (
+          <span className="tile-badge">Presenting</span>
+        )}
+        {isPinned && (
+          <span
+            className="tile-pinned"
+            data-testid="tile-pinned"
+            title="Pinned"
+          >
             <Pin />
             Pinned
           </span>
         )}
       </div>
       {count > 1 && (
-        <TileToolbar tileKey={tile.key} name={tile.name} isSpotlight={isSpotlight} index={index} count={count} />
+        <TileToolbar
+          tileKey={tile.key}
+          name={tile.name}
+          isSpotlight={isSpotlight}
+          isPinned={isPinned}
+          index={index}
+          count={count}
+        />
       )}
     </div>
   );

@@ -62,6 +62,7 @@ export function SpotlightLayout({
           index={tiles.indexOf(main)}
           count={tiles.length}
           isSpotlight
+          isPinned={layout.spotlightSource === "user"}
           variant="stage"
         />
       </div>
