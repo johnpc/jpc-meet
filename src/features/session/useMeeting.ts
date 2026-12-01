@@ -39,8 +39,9 @@ export function sanitizeName(name: string): string {
   return name.replace(/#/g, "");
 }
 
-export function meetingPath(meetingId: string | null): string {
-  return meetingId ? `/${meetingId}` : "/";
+/** Keeps any query string (e.g. the demo `?fake=` scenario) so reloads behave the same. */
+export function meetingPath(meetingId: string | null, search = window.location.search): string {
+  return `${meetingId ? `/${meetingId}` : "/"}${search}`;
 }
 
 export function useMeeting(): UseMeetingResult {
@@ -84,7 +85,7 @@ export function useMeeting(): UseMeetingResult {
   }, [leave]);
 
   const goHome = useCallback(() => {
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", meetingPath(null));
     dispatch({ type: "RESET" });
   }, []);
 

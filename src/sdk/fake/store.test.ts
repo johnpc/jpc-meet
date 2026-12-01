@@ -328,4 +328,75 @@ describe("FakeMeetingStore", () => {
       expect(handler).not.toHaveBeenCalled();
     });
   });
+
+  describe("live transcription", () => {
+    it("setTranscribing flips the meeting-wide flag and broadcasts the status", () => {
+      const handler = vi.fn();
+      store.subscribeTranscription(handler);
+      store.setTranscribing(true);
+      expect(store.getSnapshot().transcribing).toBe(true);
+      expect(handler).toHaveBeenCalledWith({ kind: "status", on: true });
+      store.setTranscribing(false);
+      expect(store.getSnapshot().transcribing).toBe(false);
+      expect(handler).toHaveBeenLastCalledWith({ kind: "status", on: false });
+    });
+
+    it("speak emits a partial with the first half, then the final, sharing one resultId", () => {
+      const handler = vi.fn();
+      store.subscribeTranscription(handler);
+      const id = store.speak("attendee-1", "one two three four", 1000);
+      expect(id).toBe("result-1");
+      expect(handler.mock.calls.map((c) => c[0])).toEqual([
+        {
+          kind: "segment",
+          segment: { resultId: "result-1", attendeeId: "attendee-1", startMs: 1000, text: "one two", isPartial: true, endMs: 1800 },
+        },
+        {
+          kind: "segment",
+          segment: {
+            resultId: "result-1",
+            attendeeId: "attendee-1",
+            startMs: 1000,
+            text: "one two three four",
+            isPartial: false,
+            endMs: 2600,
+          },
+        },
+      ]);
+    });
+
+    it("speak keeps at least one word in the partial and numbers results sequentially", () => {
+      const handler = vi.fn();
+      store.subscribeTranscription(handler);
+      expect(store.speak("attendee-1", "hi")).toBe("result-1");
+      expect(handler.mock.calls[0][0].segment).toMatchObject({ text: "hi", isPartial: true, startMs: 0 });
+      expect(store.speak("attendee-2", "a b c")).toBe("result-2");
+      expect(handler.mock.calls[2][0].segment).toMatchObject({ text: "a b", isPartial: true });
+    });
+
+    it("unsubscribing stops delivery and reset clears every handler and the result counter", () => {
+      const first = vi.fn();
+      const second = vi.fn();
+      const unsubscribe = store.subscribeTranscription(first);
+      store.subscribeTranscription(second);
+      store.speak("attendee-1", "x");
+      unsubscribe();
+      store.setTranscribing(true);
+      expect(first).toHaveBeenCalledTimes(2);
+      expect(second).toHaveBeenCalledTimes(3);
+
+      store.reset();
+      store.setTranscribing(true);
+      expect(second).toHaveBeenCalledTimes(3);
+      expect(store.speak("attendee-1", "again")).toBe("result-1");
+    });
+
+    it("saveNotes persists the generated notes in the snapshot", () => {
+      expect(store.getSnapshot().savedNotes).toBeNull();
+      store.saveNotes("## Notes");
+      expect(store.getSnapshot().savedNotes).toBe("## Notes");
+      store.reset();
+      expect(store.getSnapshot().savedNotes).toBeNull();
+    });
+  });
 });

@@ -10,32 +10,88 @@ vi.mock("aws-amplify/storage", () => ({ getUrl: vi.fn() }));
 
 type Client = Parameters<typeof createChimeBackend>[0] extends () => infer C ? C : never;
 
-/** The four AppSync queries the backend calls, each a spy returning `{ data }`. */
+/** The AppSync queries the backend calls, each a spy returning `{ data }`. */
 interface QueriesStub {
   getMeetingMetadata: ReturnType<typeof vi.fn>;
   startRecording: ReturnType<typeof vi.fn>;
   stopRecording: ReturnType<typeof vi.fn>;
   getRecordingDownloadKey: ReturnType<typeof vi.fn>;
+  startTranscription: ReturnType<typeof vi.fn>;
+  stopTranscription: ReturnType<typeof vi.fn>;
+  getNotes: ReturnType<typeof vi.fn>;
 }
 
-function makeClient(): { client: Client; queries: QueriesStub } {
+/** The AppSync mutations the backend calls. */
+interface MutationsStub {
+  generateNotes: ReturnType<typeof vi.fn>;
+}
+
+function makeClient(): { client: Client; queries: QueriesStub; mutations: MutationsStub } {
   const queries: QueriesStub = {
     getMeetingMetadata: vi.fn(),
     startRecording: vi.fn(),
     stopRecording: vi.fn(),
     getRecordingDownloadKey: vi.fn(),
+    startTranscription: vi.fn(),
+    stopTranscription: vi.fn(),
+    getNotes: vi.fn(),
   };
-  return { client: { queries } as unknown as Client, queries };
+  const mutations: MutationsStub = { generateNotes: vi.fn() };
+  return { client: { queries, mutations } as unknown as Client, queries, mutations };
 }
 
 describe("createChimeBackend", () => {
   let queries: QueriesStub;
+  let mutations: MutationsStub;
   let api: ReturnType<typeof createChimeBackend>;
 
   beforeEach(() => {
     const made = makeClient();
     queries = made.queries;
+    mutations = made.mutations;
     api = createChimeBackend(() => made.client);
+  });
+
+  it("startTranscription resolves on a plain value and unwraps 'Error: …' replies", async () => {
+    queries.startTranscription.mockResolvedValue({ data: { value: "started" } });
+    await expect(api.startTranscription("m1")).resolves.toBeUndefined();
+    expect(queries.startTranscription).toHaveBeenCalledWith({ meetingId: "m1" });
+    queries.startTranscription.mockResolvedValue({ data: { value: "Error:  Transcribe is not enabled " } });
+    await expect(api.startTranscription("m1")).rejects.toThrow("Transcribe is not enabled");
+    queries.startTranscription.mockResolvedValue({ data: null });
+    await expect(api.startTranscription("m1")).rejects.toThrow("Could not start live captions");
+  });
+
+  it("stopTranscription follows the same convention", async () => {
+    queries.stopTranscription.mockResolvedValue({ data: { value: "stopped" } });
+    await expect(api.stopTranscription("m1")).resolves.toBeUndefined();
+    expect(queries.stopTranscription).toHaveBeenCalledWith({ meetingId: "m1" });
+    queries.stopTranscription.mockResolvedValue({ data: { value: "Error: nope" } });
+    await expect(api.stopTranscription("m1")).rejects.toThrow("nope");
+    queries.stopTranscription.mockResolvedValue({ data: { value: "" } });
+    await expect(api.stopTranscription("m1")).rejects.toThrow("Could not stop live captions");
+  });
+
+  it("generateNotes returns the Markdown from the mutation or surfaces its error", async () => {
+    mutations.generateNotes.mockResolvedValue({ data: { value: "## Summary\nhi" } });
+    await expect(api.generateNotes("m1", "standup", "Ada: hi")).resolves.toBe("## Summary\nhi");
+    expect(mutations.generateNotes).toHaveBeenCalledWith({ meetingId: "m1", meetingName: "standup", transcript: "Ada: hi" });
+    mutations.generateNotes.mockResolvedValue({ data: { value: "Error: the transcript is empty" } });
+    await expect(api.generateNotes("m1", "standup", "")).rejects.toThrow("the transcript is empty");
+    mutations.generateNotes.mockResolvedValue({ data: undefined });
+    await expect(api.generateNotes("m1", "standup", "x")).rejects.toThrow("Could not generate notes");
+  });
+
+  it("getNotes returns saved notes or null when there are none", async () => {
+    queries.getNotes.mockResolvedValueOnce({ data: { value: "## Earlier" } });
+    await expect(api.getNotes("m1")).resolves.toBe("## Earlier");
+    expect(queries.getNotes).toHaveBeenCalledWith({ meetingId: "m1" });
+    queries.getNotes.mockResolvedValueOnce({ data: { value: null } });
+    await expect(api.getNotes("m1")).resolves.toBeNull();
+    queries.getNotes.mockResolvedValueOnce({ data: { value: "" } });
+    await expect(api.getNotes("m1")).resolves.toBeNull();
+    queries.getNotes.mockResolvedValueOnce({ data: null });
+    await expect(api.getNotes("m1")).resolves.toBeNull();
   });
 
   it("getMeetingMetadata returns the join fields from the API", async () => {

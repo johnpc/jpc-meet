@@ -3,9 +3,13 @@ import { auth } from "./auth/resource";
 import { data } from "./data/resource";
 import { storage } from "./storage/resource";
 import {
+  generateNotes,
   getMeetingMetadata,
+  getNotes,
   startRecording,
+  startTranscription,
   stopRecording,
+  stopTranscription,
   getRecordingDownloadKey,
 } from "./function/resource";
 import {
@@ -24,6 +28,10 @@ const backend = defineBackend({
   startRecording,
   stopRecording,
   getRecordingDownloadKey,
+  startTranscription,
+  stopTranscription,
+  generateNotes,
+  getNotes,
 });
 
 const chimePolicyStatement = new PolicyStatement({
@@ -42,6 +50,34 @@ const chimePolicyStatement = new PolicyStatement({
   ],
   resources: ["*"],
 });
+
+// Live captions: Chime SDK Meetings drives Amazon Transcribe through the
+// AWSServiceRoleForAmazonChimeTranscription service-linked role (created once per account).
+const transcriptionPolicyStatement = new PolicyStatement({
+  actions: [
+    "chime:StartMeetingTranscription",
+    "chime:StopMeetingTranscription",
+  ],
+  resources: ["*"],
+});
+backend.startTranscription.resources.lambda.addToRolePolicy(
+  transcriptionPolicyStatement,
+);
+backend.stopTranscription.resources.lambda.addToRolePolicy(
+  transcriptionPolicyStatement,
+);
+
+// AI notes: Bedrock Converse via a cross-region inference profile (needs both the
+// profile and the underlying foundation-model ARNs).
+backend.generateNotes.resources.lambda.addToRolePolicy(
+  new PolicyStatement({
+    actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+    resources: [
+      `arn:aws:bedrock:*:${backend.stack.account}:inference-profile/us.anthropic.claude-haiku-5-5`,
+      "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5*",
+    ],
+  }),
+);
 
 const s3PolicyStatement = new PolicyStatement({
   actions: ["s3:*"],

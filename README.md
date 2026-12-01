@@ -12,6 +12,11 @@ Dead-simple, zero-auth video conferencing. Live at [https://meet.jpc.io](https:/
   screens (left / ended / connection lost / reconnecting).
 - Rename yourself mid-call by clicking your name on your tile or in the People panel; the
   change propagates to everyone live.
+- **Live captions and AI notes.** Flip "Live captions & transcript" in the Notes panel and
+  everyone sees captions (Amazon Transcribe via Chime) plus a running transcript; a red
+  "Live transcription on" badge tells the room. "Generate notes" asks Claude on Amazon Bedrock
+  for a summary, key points, decisions, action items and open questions, saved next to the
+  meeting's recordings so anyone with the link can open them later.
 
 ## Develop
 
@@ -28,7 +33,7 @@ npm run dev:fake      # then open http://localhost:5173/?fake=crowd
 ```
 
 Fake scenarios: `solo`, `pair` (default), `crowd`, `share`, `denied` (screen-share picker
-blocked), `joinfail`. From the console, `window.__jpcMeetFake` adds people, starts a remote
+blocked), `joinfail`, `nocaptions` (live captions cannot start). From the console, `window.__jpcMeetFake` adds people, starts a remote
 share, ends the meeting, etc. See [AGENTS.md](AGENTS.md).
 
 ## Test
@@ -40,6 +45,8 @@ npm run test:coverage    # 90 % thresholds
 npm run test:crap        # CRAP score ≤ 15 per function
 npm run test:e2e         # Playwright + Gherkin, desktop / tablet / phone
 npm run test:e2e:record  # same, with video + screenshot + trace per scenario
+npm run smoke:real       # manual: two real participants on the Chime backend, screen share
+npm run smoke:notes -- <baseUrl> <speech.wav>  # manual: live captions + Bedrock notes
 ```
 
 **Rules of the test suite**
@@ -61,8 +68,19 @@ Explicit state machines (reducers with typed events):
   layout    grid | spotlight, order, pin, size, splitter     src/features/layout
   share     idle | starting | local(paused) | remote + notice src/features/share
   recording idle → starting → recording → stopping → ready   src/features/recording
-  panels    none | chat | people, unread count               src/features/panels
+  panels    none | chat | people | notes, unread count       src/features/panels
+  captions  off → starting → on → stopping (+ transcript)    src/features/notes
+  notes     idle → loading → generating → ready | error      src/features/notes
 ```
+
+Backend (Amplify Gen2, `amplify/`): Chime meetings + media-capture recording, plus
+`startTranscription` / `stopTranscription` (Chime live transcription), `generateNotes`
+(Bedrock Converse, `us.anthropic.claude-haiku-5-5`) and `getNotes` (S3). Costs are small:
+Transcribe about 2.4¢ per meeting-minute, a notes summary a fraction of a cent.
+
+**Privacy:** the app is zero-auth, so anyone with the meeting PIN can read that meeting's
+transcript-derived notes. Transcription is opt-in per meeting and announced to every
+participant while it is on.
 
 ## Deploy
 

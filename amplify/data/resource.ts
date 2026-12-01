@@ -1,9 +1,13 @@
 import { type ClientSchema, a, defineData } from "@aws-amplify/backend";
 import {
+  generateNotes,
   getMeetingMetadata,
+  getNotes,
   getRecordingDownloadKey,
   startRecording,
+  startTranscription,
   stopRecording,
+  stopTranscription,
 } from "../function/resource";
 
 const schema = a
@@ -89,6 +93,34 @@ const schema = a
       })
       .returns(a.ref("StringLike"))
       .handler(a.handler.function(getMeetingMetadata))
+      .authorization((allow) => allow.guest()),
+    startTranscription: a
+      .query()
+      .arguments({ meetingId: a.string().required() })
+      .returns(a.ref("StringLike"))
+      .handler(a.handler.function(startTranscription))
+      .authorization((allow) => allow.guest()),
+    stopTranscription: a
+      .query()
+      .arguments({ meetingId: a.string().required() })
+      .returns(a.ref("StringLike"))
+      .handler(a.handler.function(stopTranscription))
+      .authorization((allow) => allow.guest()),
+    generateNotes: a
+      .mutation()
+      .arguments({
+        meetingId: a.string().required(),
+        meetingName: a.string().required(),
+        transcript: a.string().required(),
+      })
+      .returns(a.ref("StringLike"))
+      .handler(a.handler.function(generateNotes))
+      .authorization((allow) => allow.guest()),
+    getNotes: a
+      .query()
+      .arguments({ meetingId: a.string().required() })
+      .returns(a.ref("StringLike"))
+      .handler(a.handler.function(getNotes))
       .authorization((allow) => allow.guest()),
     getRecordingDownloadKey: a
       .query()

@@ -1,6 +1,6 @@
 import type { MeetingSdk } from "../contract";
 import { createFakeBackend } from "./backend";
-import { FakeMeetingProvider } from "./context";
+import { FakeMeetingProvider, fakeStore, getFakeScenario } from "./context";
 import {
   AudioInputControl,
   AudioOutputControl,
@@ -20,12 +20,12 @@ import {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useTranscription,
 } from "./hooks";
-import { parseScenario } from "./scenario";
 
 export const isFake = true;
 export const MeetingProvider = FakeMeetingProvider;
-export const backend = createFakeBackend(() => parseScenario(window.location.search));
+export const backend = createFakeBackend(getFakeScenario, fakeStore);
 export function configure(): void {}
 
 export {
@@ -45,6 +45,7 @@ export {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useTranscription,
 };
 
 export const sdk: MeetingSdk = {
@@ -60,6 +61,7 @@ export const sdk: MeetingSdk = {
   useAttendeeStatus,
   useContentShare,
   useDataMessaging,
+  useTranscription,
   backend,
   LocalVideo,
   RemoteVideo,

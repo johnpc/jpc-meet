@@ -18,6 +18,10 @@ export interface FakeControls {
   setConnection: (status: FakeState["connection"]) => void;
   endMeeting: () => void;
   receive: (topic: string, text: string) => void;
+  /** Flip meeting-wide live transcription (as if another participant did it). */
+  setTranscribing: (on: boolean) => void;
+  /** Have an attendee say something; emits a partial then a final segment. */
+  speak: (attendeeId: string, text: string, startMs?: number) => string;
 }
 
 declare global {
@@ -40,6 +44,8 @@ export function createFakeControls(store: FakeMeetingStore, scenario: ScenarioNa
     setConnection: (status) => store.setConnection(status),
     endMeeting: () => store.endMeeting(),
     receive: (topic, text) => store.receive(topic, text),
+    setTranscribing: (on) => store.setTranscribing(on),
+    speak: (attendeeId, text, startMs) => store.speak(attendeeId, text, startMs),
   };
 }
 

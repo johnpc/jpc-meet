@@ -36,6 +36,13 @@ describe("helpers", () => {
     expect(meetingPath("abc")).toBe("/abc");
     expect(meetingPath(null)).toBe("/");
   });
+
+  it("meetingPath keeps the query string so reloads land in the same scenario", () => {
+    expect(meetingPath("abc", "?fake=crowd")).toBe("/abc?fake=crowd");
+    expect(meetingPath(null, "?fake=crowd")).toBe("/?fake=crowd");
+    window.history.replaceState(null, "", "/?fake=solo");
+    expect(meetingPath("abc")).toBe("/abc?fake=solo");
+  });
 });
 
 describe("useMeeting", () => {

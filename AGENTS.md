@@ -38,6 +38,8 @@ Read this before changing anything. It is written for coding agents and humans a
 | Recording | `src/features/recording/` | idle → starting → recording → stopping → ready. |
 | Panels | `src/features/panels/` | Which side panel is open; unread chat counter. |
 | Rename | `src/features/rename/` | `RenameProvider` + `RenameTrigger`: any place that shows your name opens the rename dialog. |
+| Captions & notes | `src/features/notes/` | `transcriptMachine` (off/starting/on/stopping + merged partial/final lines), `notesMachine`, `NotesProvider`, captions bar, badge, Notes panel. |
+| Backend Lambdas | `amplify/function/` | `startTranscription`, `stopTranscription`, `generateNotes` (Bedrock; prompt in `generateNotes/prompt.ts`), `getNotes`. |
 | Chat / names | `src/hooks/useChat.ts`, `src/context/*` | Data-channel messaging over the SDK. |
 | E2E | `e2e/features/*.feature`, `e2e/steps/*.ts` | Gherkin via playwright-bdd; `fake` fixture drives the meeting. |
 
@@ -48,15 +50,28 @@ each index is the compile-time proof.
 ## Fake backend cookbook
 
 - Run it: `npm run dev:fake`, then open `http://localhost:5173/?fake=<scenario>`.
-  Scenarios: `solo`, `pair` (default), `crowd`, `share`, `denied`, `joinfail`.
+  Scenarios: `solo`, `pair` (default), `crowd`, `share`, `denied`, `joinfail`, `nocaptions`.
+  The `?fake=` query survives the URL rewrite to `/<pin>` so reloads keep the scenario.
 - Drive it from tests or the console: `window.__jpcMeetFake.addAttendee("Name", true)`,
   `.startRemoteShare(id)`, `.stopRemoteShare()`, `.setDenyShare(true)`,
   `.setConnection("reconnecting" | "failed" | "ended" | …)`, `.endMeeting()`,
-  `.receive(topic, json)` to inject a peer data message, `.state()` to inspect.
+  `.receive(topic, json)` to inject a peer data message, `.setTranscribing(true)` to flip
+  meeting-wide captions as another participant would, `.speak(attendeeId, text)` to emit a
+  partial then a final transcript segment, `.state()` to inspect.
 - Unit tests: `renderInMeeting(ui)` + `connectFakeMeeting({...})` from `src/test/meeting.tsx`;
   the store is reset before every test (`src/test/setup.ts`).
 - Timings are fixed and short (`FAKE_JOIN_DELAY_MS`, `FAKE_CONNECT_DELAY_MS`). Tests wait on
   DOM state, never on time.
+
+## Backend changes
+
+Anything under `amplify/` deploys with `main` via Amplify Hosting, so a broken backend
+breaks the site deploy. Before opening the PR: back up `amplify_outputs.json`, run
+`npm run sandbox` (deploys your own sandbox stack and rewrites `amplify_outputs.json`),
+exercise the change against it with the real-smoke scripts, then restore the prod outputs
+(`npm run prod-config`) and `npx ampx sandbox delete`. Newer Anthropic models on Bedrock
+reject `temperature`; the Chime transcription service-linked role
+(`AWSServiceRoleForAmazonChimeTranscription`) is created once per account by hand, not in CDK.
 
 ## Verifying UX changes
 

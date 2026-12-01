@@ -24,6 +24,7 @@ import {
 } from "./media";
 import { useMeetingSession } from "./session";
 import { useConnectionStatus } from "./status";
+import { useTranscription } from "./transcription";
 
 export function MeetingProvider({
   children,
@@ -58,6 +59,7 @@ export {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useTranscription,
 };
 
 /** Compile-time proof that this module satisfies the shared contract. */
@@ -74,6 +76,7 @@ export const sdk: MeetingSdk = {
   useAttendeeStatus,
   useContentShare,
   useDataMessaging,
+  useTranscription,
   backend,
   LocalVideo,
   RemoteVideo,

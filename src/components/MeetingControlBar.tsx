@@ -9,12 +9,17 @@ import {
   Record,
 } from "amazon-chime-sdk-component-library-react";
 import { Loader } from "@aws-amplify/ui-react";
-import { AudioInputControl, AudioOutputControl, VideoInputControl } from "@meeting-sdk";
+import {
+  AudioInputControl,
+  AudioOutputControl,
+  VideoInputControl,
+} from "@meeting-sdk";
 import { useRecording } from "../features/recording/useRecording";
 import { ShareButton } from "../features/share/ShareButton";
 import { ShareNotice } from "../features/share/ShareNotice";
 import { useScreenShare } from "../features/share/useScreenShare";
 import { PeopleToggleButton } from "../features/panels/PeopleToggleButton";
+import { NotesToggleButton } from "../features/notes/NotesToggleButton";
 import ChatToggleButton from "./ChatToggleButton";
 import { EditNameButton } from "./EditNameButton";
 
@@ -31,7 +36,11 @@ const RECORDING_ICONS = {
   play: <Play />,
 };
 
-const MeetingControlBar = ({ attendeeName, onNameChange, onLeave }: MeetingControlBarProps): JSX.Element => {
+const MeetingControlBar = ({
+  attendeeName,
+  onNameChange,
+  onLeave,
+}: MeetingControlBarProps): JSX.Element => {
   const share = useScreenShare();
   const recording = useRecording();
   const [showMore, setShowMore] = useState(false);
@@ -41,18 +50,35 @@ const MeetingControlBar = ({ attendeeName, onNameChange, onLeave }: MeetingContr
       <ShareNotice notice={share.notice} onDismiss={share.dismissNotice} />
       <div className="control-bar-wrapper" data-testid="control-bar">
         <ControlBar showLabels={true} responsive={false} layout="bottom">
-          <ControlBarButton icon={<LeaveMeeting />} onClick={onLeave} label="Leave" />
+          <ControlBarButton
+            icon={<LeaveMeeting />}
+            onClick={onLeave}
+            label="Leave"
+          />
           <AudioInputControl />
           <VideoInputControl />
           <ShareButton share={share} />
           <ChatToggleButton />
           <PeopleToggleButton />
-          <ControlBarButton icon={<Dots />} onClick={() => setShowMore(!showMore)} label="More" isSelected={showMore} />
+          <NotesToggleButton />
+          <ControlBarButton
+            icon={<Dots />}
+            onClick={() => setShowMore(!showMore)}
+            label="More"
+            isSelected={showMore}
+          />
         </ControlBar>
       </div>
       {showMore && (
-        <div className="more-controls-overlay" onClick={() => setShowMore(false)} data-testid="more-menu">
-          <div className="more-controls-panel" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="more-controls-overlay"
+          onClick={() => setShowMore(false)}
+          data-testid="more-menu"
+        >
+          <div
+            className="more-controls-panel"
+            onClick={(e) => e.stopPropagation()}
+          >
             <ControlBar showLabels={true} responsive={false} layout="bottom">
               <ControlBarButton
                 icon={RECORDING_ICONS[recording.icon]}
@@ -63,7 +89,10 @@ const MeetingControlBar = ({ attendeeName, onNameChange, onLeave }: MeetingContr
                 label={recording.label}
               />
               <AudioOutputControl />
-              <EditNameButton attendeeName={attendeeName} onNameChange={onNameChange} />
+              <EditNameButton
+                attendeeName={attendeeName}
+                onNameChange={onNameChange}
+              />
             </ControlBar>
             {recording.state.phase === "idle" && recording.state.error && (
               <p className="more-controls-error" role="alert">

@@ -12,7 +12,7 @@ describe("parseScenario", () => {
     expect(parseScenario("?fake=bogus")).toBe("pair");
   });
 
-  it.each(["solo", "pair", "crowd", "share", "denied", "joinfail"] as const)(
+  it.each(["solo", "pair", "crowd", "share", "denied", "joinfail", "nocaptions"] as const)(
     "recognises the %s scenario",
     (name) => {
       expect(parseScenario(`?fake=${name}`)).toBe(name);
@@ -63,5 +63,12 @@ describe("applyScenario", () => {
     const store = new FakeMeetingStore();
     applyScenario(store, "joinfail");
     expect(store.getSnapshot().attendees).toHaveLength(0);
+  });
+
+  it("nocaptions seeds one person; the backend refuses to start captions instead", () => {
+    const store = new FakeMeetingStore();
+    applyScenario(store, "nocaptions");
+    expect(store.getSnapshot().attendees).toHaveLength(1);
+    expect(store.getSnapshot().transcribing).toBe(false);
   });
 });

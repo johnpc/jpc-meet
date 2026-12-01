@@ -3,6 +3,7 @@ import type {
   ConnectionStatus,
   DataMessageHandler,
   Roster,
+  TranscriptionEvent,
 } from "../contract";
 
 export interface FakeTile {
@@ -37,6 +38,10 @@ export interface FakeState {
   localShareLoading: boolean;
   /** When true, toggling local share rejects with NotAllowedError. */
   denyShare: boolean;
+  /** Live transcription is on for the meeting (everyone sees captions). */
+  transcribing: boolean;
+  /** Notes previously generated for this meeting (fake persistence). */
+  savedNotes: string | null;
 }
 
 export const LOCAL_ATTENDEE_ID = "attendee-local";
@@ -55,6 +60,8 @@ export function initialFakeState(): FakeState {
     contentShare: null,
     localShareLoading: false,
     denyShare: false,
+    transcribing: false,
+    savedNotes: null,
   };
 }
 
@@ -69,8 +76,10 @@ export class FakeMeetingStore {
   private state: FakeState = initialFakeState();
   private listeners = new Set<Listener>();
   private topics = new Map<string, DataMessageHandler>();
+  private transcriptHandlers = new Set<(event: TranscriptionEvent) => void>();
   private nextTileId = 1;
   private nextAttendee = 1;
+  private nextResult = 1;
 
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
@@ -87,8 +96,10 @@ export class FakeMeetingStore {
   reset(): void {
     this.state = initialFakeState();
     this.topics.clear();
+    this.transcriptHandlers.clear();
     this.nextTileId = 1;
     this.nextAttendee = 1;
+    this.nextResult = 1;
     this.listeners.forEach((l) => l());
   }
 
@@ -255,6 +266,47 @@ export class FakeMeetingStore {
 
   isLocalSharing(): boolean {
     return this.state.contentShare?.attendeeId === this.state.localAttendeeId;
+  }
+
+  // ---- live transcription ----------------------------------------------
+
+  subscribeTranscription(handler: (event: TranscriptionEvent) => void): () => void {
+    this.transcriptHandlers.add(handler);
+    return () => this.transcriptHandlers.delete(handler);
+  }
+
+  private emitTranscription(event: TranscriptionEvent): void {
+    this.transcriptHandlers.forEach((h) => h(event));
+  }
+
+  /** Meeting-wide transcription status, as Chime would broadcast it to every client. */
+  setTranscribing(on: boolean): void {
+    this.set({ transcribing: on });
+    this.emitTranscription({ kind: "status", on });
+  }
+
+  /**
+   * Simulate an attendee saying something: a partial result with the first half
+   * of the sentence, then the final result with the full text.
+   */
+  speak(attendeeId: string, text: string, startMs = 0): string {
+    const resultId = `result-${this.nextResult++}`;
+    const words = text.split(" ");
+    const partial = words.slice(0, Math.max(1, Math.ceil(words.length / 2))).join(" ");
+    const base = { resultId, attendeeId, startMs };
+    this.emitTranscription({
+      kind: "segment",
+      segment: { ...base, text: partial, isPartial: true, endMs: startMs + 800 },
+    });
+    this.emitTranscription({
+      kind: "segment",
+      segment: { ...base, text, isPartial: false, endMs: startMs + 1600 },
+    });
+    return resultId;
+  }
+
+  saveNotes(notes: string): void {
+    this.set({ savedNotes: notes });
   }
 
   // ---- data messages ---------------------------------------------------

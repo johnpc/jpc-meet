@@ -1,5 +1,7 @@
 import { defineStorage } from "@aws-amplify/backend";
 import {
+  generateNotes,
+  getNotes,
   getRecordingDownloadKey,
   startRecording,
   stopRecording,
@@ -14,6 +16,8 @@ export const storage = defineStorage({
       resource(startRecording).to(["read", "write"]),
       resource(stopRecording).to(["read", "write"]),
       resource(getRecordingDownloadKey).to(["read", "write"]),
+      resource(generateNotes).to(["read", "write"]),
+      resource(getNotes).to(["read"]),
     ],
   }),
 });

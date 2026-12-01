@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { FAKE_JOIN_DELAY_MS, createFakeBackend } from "./backend";
+import { FAKE_JOIN_DELAY_MS, FAKE_NOTES_DELAY_MS, createFakeBackend, fakeNotesFor } from "./backend";
 import type { ScenarioName } from "./scenario";
+import { FakeMeetingStore } from "./store";
 
 describe("createFakeBackend", () => {
   let scenario: ScenarioName;
@@ -73,5 +74,101 @@ describe("createFakeBackend", () => {
     await expect(backend.getRecordingUrl("recordings/fake.mp4")).resolves.toBe(
       "https://example.invalid/recordings/fake.mp4",
     );
+  });
+});
+
+describe("fakeNotesFor", () => {
+  it("summarizes the speakers and the first five lines of the transcript", () => {
+    const transcript = ["Ada: one", "You: two", "Ada: three", "You: four", "Ada: five", "You: six"].join("\n");
+    const notes = fakeNotesFor("standup", transcript);
+    expect(notes).toContain('A 6-line conversation in "standup" between Ada, You.');
+    expect(notes).toContain("- Ada: one\n- You: two\n- Ada: three\n- You: four\n- Ada: five\n## Decisions");
+    expect(notes).not.toContain("- You: six");
+    expect(notes).toContain("- [ ] Ada: follow up on the discussion");
+    expect(notes.split("\n")[0]).toBe("## Summary");
+  });
+
+  it("copes with an empty transcript and lines without a speaker", () => {
+    const empty = fakeNotesFor("quiet", "   \n");
+    expect(empty).toContain("A 0-line conversation in \"quiet\" between nobody.");
+    expect(empty).toContain("## Key points\n- Nothing was said.");
+    expect(empty).toContain("## Action items\nNone recorded.");
+
+    const anonymous = fakeNotesFor("q", ": no speaker here\nAda: hi");
+    expect(anonymous).toContain("between Ada.");
+    expect(anonymous).toContain("- : no speaker here");
+  });
+});
+
+describe("createFakeBackend — transcription and notes", () => {
+  let scenario: ScenarioName;
+  let store: FakeMeetingStore;
+  let backend: ReturnType<typeof createFakeBackend>;
+
+  beforeEach(() => {
+    scenario = "pair";
+    store = new FakeMeetingStore();
+    backend = createFakeBackend(() => scenario, store);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("startTranscription turns captions on for the whole meeting after a short delay", async () => {
+    const promise = backend.startTranscription("m");
+    expect(store.getSnapshot().transcribing).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    await promise;
+    expect(store.getSnapshot().transcribing).toBe(true);
+  });
+
+  it("startTranscription fails in the nocaptions scenario and leaves captions off", async () => {
+    scenario = "nocaptions";
+    const promise = backend.startTranscription("m");
+    const assertion = expect(promise).rejects.toThrow("Live captions are not available right now.");
+    await vi.advanceTimersByTimeAsync(100);
+    await assertion;
+    expect(store.getSnapshot().transcribing).toBe(false);
+  });
+
+  it("stopTranscription turns captions off", async () => {
+    store.setTranscribing(true);
+    const promise = backend.stopTranscription("m");
+    await vi.advanceTimersByTimeAsync(50);
+    await promise;
+    expect(store.getSnapshot().transcribing).toBe(false);
+  });
+
+  it("generateNotes returns deterministic notes and saves them for getNotes", async () => {
+    await expect(backend.getNotes("m")).resolves.toBeNull();
+    const promise = backend.generateNotes("m", "standup", "Ada: hello");
+    await vi.advanceTimersByTimeAsync(FAKE_NOTES_DELAY_MS);
+    const notes = await promise;
+    expect(notes).toBe(fakeNotesFor("standup", "Ada: hello"));
+    expect(store.getSnapshot().savedNotes).toBe(notes);
+    await expect(backend.getNotes("m")).resolves.toBe(notes);
+  });
+
+  it("generateNotes refuses an empty transcript", async () => {
+    const promise = backend.generateNotes("m", "standup", " \n ");
+    const assertion = expect(promise).rejects.toThrow("the transcript is empty");
+    await vi.advanceTimersByTimeAsync(FAKE_NOTES_DELAY_MS);
+    await assertion;
+    expect(store.getSnapshot().savedNotes).toBeNull();
+  });
+
+  it("works without a store (nothing to flip or persist)", async () => {
+    const detached = createFakeBackend(() => "pair");
+    const start = detached.startTranscription("m");
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(start).resolves.toBeUndefined();
+    const stop = detached.stopTranscription("m");
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(stop).resolves.toBeUndefined();
+    const notes = detached.generateNotes("m", "n", "A: b");
+    await vi.advanceTimersByTimeAsync(FAKE_NOTES_DELAY_MS);
+    await expect(notes).resolves.toContain("## Summary");
+    await expect(detached.getNotes("m")).resolves.toBeNull();
   });
 });

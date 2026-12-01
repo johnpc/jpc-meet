@@ -10,6 +10,8 @@ import type {
   MeetingSessionApi,
   RemoteVideoTiles,
   Roster,
+  TranscriptionApi,
+  TranscriptionEvent,
 } from "../contract";
 import { applyScenario } from "./scenario";
 import { useFakeContext, useFakeState } from "./context";
@@ -129,4 +131,13 @@ export function useDataMessaging(): DataMessagingApi {
     [store],
   );
   return useMemo(() => ({ ready, send, subscribe }), [ready, send, subscribe]);
+}
+
+export function useTranscription(): TranscriptionApi {
+  const { store } = useFakeContext();
+  const subscribe = useCallback(
+    (handler: (event: TranscriptionEvent) => void) => store.subscribeTranscription(handler),
+    [store],
+  );
+  return useMemo(() => ({ subscribe }), [subscribe]);
 }

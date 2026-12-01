@@ -11,8 +11,30 @@ function getClient(): Client {
   return client;
 }
 
+function throwIfError(value: string | null | undefined, fallback: string): string {
+  if (!value) throw new Error(fallback);
+  if (value.startsWith("Error:")) throw new Error(value.slice("Error:".length).trim());
+  return value;
+}
+
 export function createChimeBackend(getApi: () => Client): MeetingBackend {
   return {
+    async startTranscription(meetingId) {
+      const response = await getApi().queries.startTranscription({ meetingId });
+      throwIfError(response.data?.value, "Could not start live captions");
+    },
+    async stopTranscription(meetingId) {
+      const response = await getApi().queries.stopTranscription({ meetingId });
+      throwIfError(response.data?.value, "Could not stop live captions");
+    },
+    async generateNotes(meetingId, meetingName, transcript) {
+      const response = await getApi().mutations.generateNotes({ meetingId, meetingName, transcript });
+      return throwIfError(response.data?.value, "Could not generate notes");
+    },
+    async getNotes(meetingId) {
+      const response = await getApi().queries.getNotes({ meetingId });
+      return response.data?.value ? response.data.value : null;
+    },
     async getMeetingMetadata(meetingName, attendeeName) {
       const response = await getApi().queries.getMeetingMetadata({
         meetingName,

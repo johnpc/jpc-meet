@@ -24,3 +24,28 @@ export const getRecordingDownloadKey = defineFunction({
   name: "getRecordingDownloadKey",
   entry: "./getRecordingDownloadKey.ts",
 });
+
+export const startTranscription = defineFunction({
+  name: "startTranscription",
+  entry: "./startTranscription.ts",
+  runtime: 20,
+});
+
+export const stopTranscription = defineFunction({
+  name: "stopTranscription",
+  entry: "./stopTranscription.ts",
+  runtime: 20,
+});
+
+export const generateNotes = defineFunction({
+  name: "generateNotes",
+  entry: "./generateNotes.ts",
+  timeoutSeconds: 120,
+  runtime: 20,
+});
+
+export const getNotes = defineFunction({
+  name: "getNotes",
+  entry: "./getNotes.ts",
+  runtime: 20,
+});
