@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
-import { connectFakeMeeting, renderInMeeting } from "../../test/meeting";
+import { renameCalls, connectFakeMeeting, renderInMeeting } from "../../test/meeting";
 import { PeoplePanel, meetingLink } from "./PeoplePanel";
 import { PeopleToggleButton } from "./PeopleToggleButton";
 
@@ -43,5 +43,23 @@ describe("PeoplePanel", () => {
     expect(screen.getByText("Me (You)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close people" }));
     expect(screen.queryByTestId("people-panel")).not.toBeInTheDocument();
+  });
+});
+
+describe("PeoplePanel — rename", () => {
+  it("shows how you appear and renames in one click", () => {
+    connectFakeMeeting({ localName: "Me" });
+    renderInMeeting(
+      <>
+        <PeopleToggleButton />
+        <PeoplePanel meetingId="abc123" />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /People/ }));
+    expect(screen.getByTestId("people-your-name")).toHaveTextContent("Test User");
+    fireEvent.click(screen.getByRole("button", { name: "Change your name" }));
+    fireEvent.change(screen.getByLabelText("Display Name"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(renameCalls).toEqual(["Renamed"]);
   });
 });

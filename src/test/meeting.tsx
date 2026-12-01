@@ -1,4 +1,8 @@
-import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
+import {
+  render,
+  type RenderOptions,
+  type RenderResult,
+} from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { ThemeProvider } from "styled-components";
 import { lightTheme } from "amazon-chime-sdk-component-library-react";
@@ -9,6 +13,7 @@ import { AttendeeNamesProvider } from "../context/AttendeeNamesContext";
 import { ChatProvider } from "../context/ChatContext";
 import { LayoutProvider } from "../features/layout/LayoutContext";
 import { PanelsProvider } from "../features/panels/PanelsContext";
+import { RenameProvider } from "../features/rename/RenameContext";
 
 /**
  * Unit-test helpers for the fake meeting SDK (vitest aliases `@meeting-sdk`
@@ -25,7 +30,10 @@ export interface ConnectOptions {
 
 /** Puts the fake store straight into the connected state. */
 export function connectFakeMeeting(options: ConnectOptions = {}): string[] {
-  fakeStore.connect(options.meetingId ?? "fake-meeting-test", options.localName ?? "Test User");
+  fakeStore.connect(
+    options.meetingId ?? "fake-meeting-test",
+    options.localName ?? "Test User",
+  );
   fakeStore.markConnected();
   return (options.remotes ?? [{ name: PEOPLE[0], video: true }]).map((r) =>
     fakeStore.addAttendee(r.name, r.video ?? true),
@@ -33,22 +41,39 @@ export function connectFakeMeeting(options: ConnectOptions = {}): string[] {
 }
 
 /** Full provider stack as mounted by App's MeetingView. */
-export function MeetingProviders({ children, senderName = "Test User" }: { children: ReactNode; senderName?: string }): JSX.Element {
+/** Rename calls made through the test provider stack land here (reset per test). */
+export const renameCalls: string[] = [];
+
+export function MeetingProviders({
+  children,
+  senderName = "Test User",
+}: {
+  children: ReactNode;
+  senderName?: string;
+}): JSX.Element {
   return (
     <ThemeProvider theme={lightTheme}>
       <MeetingProvider>
         <AttendeeNamesProvider>
-          <PanelsProvider>
-            <ChatProvider senderName={senderName}>
-              <LayoutProvider>{children}</LayoutProvider>
-            </ChatProvider>
-          </PanelsProvider>
+          <RenameProvider
+            name={senderName}
+            onRename={(n) => renameCalls.push(n)}
+          >
+            <PanelsProvider>
+              <ChatProvider senderName={senderName}>
+                <LayoutProvider>{children}</LayoutProvider>
+              </ChatProvider>
+            </PanelsProvider>
+          </RenameProvider>
         </AttendeeNamesProvider>
       </MeetingProvider>
     </ThemeProvider>
   );
 }
 
-export function renderInMeeting(ui: ReactElement, options?: Omit<RenderOptions, "wrapper">): RenderResult {
+export function renderInMeeting(
+  ui: ReactElement,
+  options?: Omit<RenderOptions, "wrapper">,
+): RenderResult {
   return render(ui, { wrapper: MeetingProviders, ...options });
 }

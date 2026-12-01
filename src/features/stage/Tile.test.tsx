@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { LayoutProbe, LayoutSeed, readLayout } from "../../test/layout";
-import { connectFakeMeeting, renderInMeeting } from "../../test/meeting";
+import { connectFakeMeeting, renderInMeeting, renameCalls } from "../../test/meeting";
 import type { LayoutEvent } from "../layout/layoutMachine";
 import type { StageTile } from "./stageTiles";
 import { Tile } from "./Tile";
@@ -75,6 +75,21 @@ describe("Tile", () => {
   it("hides the arrange toolbar when you are alone", () => {
     renderTile({ tile: me, index: 0, count: 1 });
     expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+  });
+
+  it("lets you rename yourself straight from your own nameplate", () => {
+    renderTile({ tile: me, index: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Change your name" }));
+    fireEvent.change(screen.getByLabelText("Display Name"), { target: { value: "Captain" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(renameCalls).toEqual(["Captain"]);
+    // The click must not have pinned the tile.
+    expect(readLayout().spotlightKey).toBeNull();
+  });
+
+  it("other people's nameplates are not rename buttons", () => {
+    renderTile();
+    expect(screen.queryByRole("button", { name: "Change your name" })).not.toBeInTheDocument();
   });
 
   it("applies the inline style the layout computed", () => {
