@@ -83,7 +83,34 @@ export interface DataMessagingApi {
   subscribe: (topic: string, handler: DataMessageHandler) => () => void;
 }
 
+/** One utterance (or a partial, still-changing one) from live transcription. */
+export interface TranscriptSegment {
+  /** Stable per utterance; partials and the final share the same id. */
+  resultId: string;
+  attendeeId: string | null;
+  text: string;
+  isPartial: boolean;
+  startMs: number;
+  endMs: number;
+}
+
+export type TranscriptionEvent =
+  | { kind: "segment"; segment: TranscriptSegment }
+  | { kind: "status"; on: boolean; message?: string };
+
+export interface TranscriptionApi {
+  /** Receive transcript segments and on/off status for the whole meeting. */
+  subscribe: (handler: (event: TranscriptionEvent) => void) => () => void;
+}
+
 export interface MeetingBackend {
+  /** Live captions for everyone in the meeting (Amazon Transcribe via Chime). */
+  startTranscription: (meetingId: string) => Promise<void>;
+  stopTranscription: (meetingId: string) => Promise<void>;
+  /** Summarize a "Speaker: text" transcript; returns Markdown notes. */
+  generateNotes: (meetingId: string, meetingName: string, transcript: string) => Promise<string>;
+  /** Previously generated notes for this meeting, or null. */
+  getNotes: (meetingId: string) => Promise<string | null>;
   getMeetingMetadata: (
     meetingName: string,
     attendeeName: string,
@@ -117,6 +144,7 @@ export interface MeetingSdk {
   useAttendeeStatus: (attendeeId: string) => AttendeeStatus;
   useContentShare: () => ContentShareApi;
   useDataMessaging: () => DataMessagingApi;
+  useTranscription: () => TranscriptionApi;
   backend: MeetingBackend;
   LocalVideo: ComponentType;
   RemoteVideo: ComponentType<RemoteVideoProps>;

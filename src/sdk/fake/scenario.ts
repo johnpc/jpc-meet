@@ -6,7 +6,8 @@ export type ScenarioName =
   | "crowd"
   | "share"
   | "denied"
-  | "joinfail";
+  | "joinfail"
+  | "nocaptions";
 
 export const PEOPLE = [
   "Ada Lovelace",
@@ -21,7 +22,7 @@ export const PEOPLE = [
 
 export function parseScenario(search: string): ScenarioName {
   const value = new URLSearchParams(search).get("fake") ?? "pair";
-  const known: ScenarioName[] = ["solo", "pair", "crowd", "share", "denied", "joinfail"];
+  const known: ScenarioName[] = ["solo", "pair", "crowd", "share", "denied", "joinfail", "nocaptions"];
   return known.includes(value as ScenarioName) ? (value as ScenarioName) : "pair";
 }
 
@@ -47,6 +48,9 @@ export function applyScenario(store: FakeMeetingStore, name: ScenarioName): void
       store.setDenyShare(true);
       return;
     case "joinfail":
+      return;
+    case "nocaptions":
+      store.addAttendee(PEOPLE[0], true);
       return;
   }
 }

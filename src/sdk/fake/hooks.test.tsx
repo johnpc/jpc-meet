@@ -12,6 +12,7 @@ import {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useTranscription,
 } from "./hooks";
 import { LOCAL_ATTENDEE_ID } from "./store";
 import { PEOPLE } from "./scenario";
@@ -225,5 +226,27 @@ describe("useDataMessaging", () => {
     fakeStore.receive("chat", "after");
     expect(handler).toHaveBeenCalledTimes(1);
     sendSpy.mockRestore();
+  });
+});
+
+describe("useTranscription", () => {
+  it("delivers status and segment events from the store until unsubscribed", () => {
+    connected();
+    const { result } = renderHook(() => useTranscription(), { wrapper });
+    const handler = vi.fn();
+    const unsubscribe = result.current.subscribe(handler);
+    fakeStore.setTranscribing(true);
+    fakeStore.speak("attendee-1", "hello world");
+    expect(handler.mock.calls.map((c) => c[0].kind)).toEqual(["status", "segment", "segment"]);
+    unsubscribe();
+    fakeStore.setTranscribing(false);
+    expect(handler).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps a stable api object across renders", () => {
+    const { result, rerender } = renderHook(() => useTranscription(), { wrapper });
+    const first = result.current;
+    act(() => rerender());
+    expect(result.current).toBe(first);
   });
 });

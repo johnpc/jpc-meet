@@ -55,6 +55,25 @@ describe("createFakeControls", () => {
   });
 });
 
+describe("createFakeControls — transcription", () => {
+  it("flips meeting-wide captions and lets attendees speak", () => {
+    const store = new FakeMeetingStore();
+    const controls = createFakeControls(store, "pair");
+    const handler = vi.fn();
+    store.subscribeTranscription(handler);
+
+    controls.setTranscribing(true);
+    expect(store.getSnapshot().transcribing).toBe(true);
+    expect(handler).toHaveBeenCalledWith({ kind: "status", on: true });
+
+    expect(controls.speak("attendee-1", "hello there", 250)).toBe("result-1");
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(handler.mock.calls[2][0].segment).toMatchObject({ text: "hello there", isPartial: false, startMs: 250 });
+    expect(controls.speak("attendee-1", "again")).toBe("result-2");
+    expect(handler.mock.calls[4][0].segment).toMatchObject({ startMs: 0 });
+  });
+});
+
 describe("installFakeControls", () => {
   afterEach(() => {
     delete window.__jpcMeetFake;

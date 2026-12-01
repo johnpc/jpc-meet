@@ -1,5 +1,5 @@
 /** Which side panel is open, plus the unread chat counter it owns. */
-export type Panel = "none" | "chat" | "people";
+export type Panel = "none" | "chat" | "people" | "notes";
 
 export interface PanelsState {
   open: Panel;

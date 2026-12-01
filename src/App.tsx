@@ -18,6 +18,8 @@ import { LayoutProvider } from "./features/layout/LayoutContext";
 import { PanelsProvider } from "./features/panels/PanelsContext";
 import { PeoplePanel } from "./features/panels/PeoplePanel";
 import { RenameProvider } from "./features/rename/RenameContext";
+import { NotesPanel } from "./features/notes/NotesPanel";
+import { NotesProvider } from "./features/notes/NotesProvider";
 import { sanitizeName, useMeeting } from "./features/session/useMeeting";
 import type { SessionState } from "./features/session/sessionMachine";
 import { MeetingStage } from "./features/stage/MeetingStage";
@@ -52,19 +54,22 @@ function MeetingView({
       <PanelsProvider>
         <ChatProvider senderName={attendeeName}>
           <LayoutProvider>
-            <div className="meeting-shell" data-testid="meeting-view">
-              <ConnectionBanner reconnecting={session.reconnecting} />
-              <div className="meeting-body">
-                <MeetingStage localName={attendeeName} />
-                <ChatPanel />
-                <PeoplePanel meetingId={session.meetingId} />
+            <NotesProvider meetingName={session.meetingId}>
+              <div className="meeting-shell" data-testid="meeting-view">
+                <ConnectionBanner reconnecting={session.reconnecting} />
+                <div className="meeting-body">
+                  <MeetingStage localName={attendeeName} />
+                  <ChatPanel />
+                  <PeoplePanel meetingId={session.meetingId} />
+                  <NotesPanel />
+                </div>
+                <MeetingControlBar
+                  attendeeName={attendeeName}
+                  onNameChange={handleNameChange}
+                  onLeave={onLeave}
+                />
               </div>
-              <MeetingControlBar
-                attendeeName={attendeeName}
-                onNameChange={handleNameChange}
-                onLeave={onLeave}
-              />
-            </div>
+            </NotesProvider>
           </LayoutProvider>
         </ChatProvider>
       </PanelsProvider>

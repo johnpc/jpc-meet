@@ -13,9 +13,17 @@ const FakeContext = createContext<FakeContextValue | null>(null);
 /** Module-level singleton so the backend + window controls share one store. */
 export const fakeStore = new FakeMeetingStore();
 
+let currentScenario: ScenarioName | null = null;
+
+/** The scenario the provider booted with; the URL query may be gone by the time the backend is called. */
+export function getFakeScenario(): ScenarioName {
+  return currentScenario ?? parseScenario(window.location.search);
+}
+
 export function FakeMeetingProvider({ children }: { children: ReactNode }): JSX.Element {
   const value = useMemo(() => {
     const scenario = parseScenario(window.location.search);
+    currentScenario = scenario;
     installFakeControls(fakeStore, scenario);
     return { store: fakeStore, scenario };
   }, []);

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
-import { FakeMeetingProvider, fakeStore, useFakeContext, useFakeState } from "./context";
+import { FakeMeetingProvider, fakeStore, getFakeScenario, useFakeContext, useFakeState } from "./context";
 
 describe("FakeMeetingProvider", () => {
   afterEach(() => {
@@ -48,5 +48,27 @@ describe("useFakeState", () => {
     act(() => fakeStore.connect("m", "Me"));
     expect(result.current.connection).toBe("connecting");
     expect(result.current.localName).toBe("Me");
+  });
+});
+
+describe("getFakeScenario", () => {
+  afterEach(() => {
+    delete window.__jpcMeetFake;
+  });
+
+  it("falls back to the URL until a provider has booted", async () => {
+    vi.resetModules();
+    const fresh = await import("./context");
+    window.history.replaceState(null, "", "/?fake=nocaptions");
+    expect(fresh.getFakeScenario()).toBe("nocaptions");
+    window.history.replaceState(null, "", "/");
+    expect(fresh.getFakeScenario()).toBe("pair");
+  });
+
+  it("remembers the scenario the provider booted with even after the URL changes", () => {
+    window.history.replaceState(null, "", "/?fake=nocaptions");
+    renderHook(() => useFakeContext(), { wrapper: FakeMeetingProvider });
+    window.history.replaceState(null, "", "/");
+    expect(getFakeScenario()).toBe("nocaptions");
   });
 });

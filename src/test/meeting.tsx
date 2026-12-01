@@ -1,4 +1,5 @@
 import {
+  act,
   render,
   type RenderOptions,
   type RenderResult,
@@ -14,6 +15,7 @@ import { ChatProvider } from "../context/ChatContext";
 import { LayoutProvider } from "../features/layout/LayoutContext";
 import { PanelsProvider } from "../features/panels/PanelsContext";
 import { RenameProvider } from "../features/rename/RenameContext";
+import { NotesProvider } from "../features/notes/NotesProvider";
 
 /**
  * Unit-test helpers for the fake meeting SDK (vitest aliases `@meeting-sdk`
@@ -61,7 +63,11 @@ export function MeetingProviders({
           >
             <PanelsProvider>
               <ChatProvider senderName={senderName}>
-                <LayoutProvider>{children}</LayoutProvider>
+                <LayoutProvider>
+                  <NotesProvider meetingName="fake-meeting-test">
+                    {children}
+                  </NotesProvider>
+                </LayoutProvider>
               </ChatProvider>
             </PanelsProvider>
           </RenameProvider>
@@ -76,4 +82,17 @@ export function renderInMeeting(
   options?: Omit<RenderOptions, "wrapper">,
 ): RenderResult {
   return render(ui, { wrapper: MeetingProviders, ...options });
+}
+
+/**
+ * `renderInMeeting`, then lets NotesProvider's mount-time lookup of earlier notes
+ * resolve, so that state update lands inside act and tests start from a settled tree.
+ */
+export async function renderInMeetingSettled(
+  ui: ReactElement,
+  options?: Omit<RenderOptions, "wrapper">,
+): Promise<RenderResult> {
+  const result = renderInMeeting(ui, options);
+  await act(async () => {});
+  return result;
 }

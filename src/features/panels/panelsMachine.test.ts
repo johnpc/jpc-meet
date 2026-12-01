@@ -23,6 +23,18 @@ describe("panelsReducer", () => {
     expect(panelsReducer(unread, { type: "TOGGLE", panel: "people" })).toEqual({ open: "people", unreadChat: 3 });
   });
 
+  it("the notes panel toggles like the others and keeps the unread chat count", () => {
+    const unread: PanelsState = { open: "chat", unreadChat: 0 };
+    const notes = panelsReducer(panelsReducer(unread, { type: "CHAT_MESSAGES_ARRIVED", count: 1 }), {
+      type: "TOGGLE",
+      panel: "notes",
+    });
+    expect(notes).toEqual({ open: "notes", unreadChat: 0 });
+    const withUnread = panelsReducer(notes, { type: "CHAT_MESSAGES_ARRIVED", count: 2 });
+    expect(withUnread).toEqual({ open: "notes", unreadChat: 2 });
+    expect(panelsReducer(withUnread, { type: "TOGGLE", panel: "notes" })).toEqual({ open: "none", unreadChat: 2 });
+  });
+
   it("CLOSE closes whatever is open and keeps the unread count", () => {
     const state: PanelsState = { open: "people", unreadChat: 2 };
     expect(panelsReducer(state, { type: "CLOSE" })).toEqual({ open: "none", unreadChat: 2 });

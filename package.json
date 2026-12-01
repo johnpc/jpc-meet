@@ -22,16 +22,19 @@
     "prod-config": "ampx generate outputs --app-id dx58fjke2s86k --branch main --profile personal",
     "sandbox": "ampx sandbox --profile personal --once",
     "generate-graphql-code": "ampx generate graphql-client-code --out amplify/function/graphql/ --profile personal",
-    "smoke:real": "node scripts/real-smoke.mjs"
+    "smoke:real": "node scripts/real-smoke.mjs",
+    "smoke:notes": "node scripts/real-smoke-notes.mjs"
   },
   "dependencies": {
     "@aws-amplify/ui-react": "^6.5.4",
+    "@aws-sdk/client-bedrock-runtime": "^3.1182.0",
     "@aws-sdk/client-chime": "^3.675.0",
     "@aws-sdk/client-chime-sdk-media-pipelines": "^3.675.0",
     "@aws-sdk/client-chime-sdk-meetings": "^3.675.0",
     "@aws-sdk/client-cloudwatch-logs": "^3.675.0",
     "@aws-sdk/client-dynamodb": "^3.675.0",
     "@aws-sdk/client-ivs": "^3.675.0",
+    "@aws-sdk/client-s3": "^3.1182.0",
     "@cloudscape-design/components": "^3.0.793",
     "@cloudscape-design/global-styles": "^1.0.32",
     "amazon-chime-sdk-component-library-react": "^3.9.0",
