@@ -1044,6 +1044,7 @@ body,
 
 .edit-name-modal {
   background: white;
+  color: #111;
   border-radius: 12px;
   padding: 24px;
   width: 90%;
