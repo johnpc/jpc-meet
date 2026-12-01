@@ -5,18 +5,24 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:fake": "VITE_FAKE_BACKEND=1 vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
     "preview": "vite preview",
-    "prepare": "husky install",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:crap": "vitest run --coverage && tsx scripts/crap-score.ts",
-    "test:e2e": "npx bddgen && npx playwright test",
+    "test:e2e": "bddgen && playwright test",
+    "test:e2e:record": "E2E_VIDEO=1 npm run test:e2e",
+    "test:e2e:ui": "bddgen && playwright test --ui",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run test:crap && npm run build && npm run test:e2e",
+    "prepare": "husky install",
     "prod-config": "ampx generate outputs --app-id dx58fjke2s86k --branch main --profile personal",
     "sandbox": "ampx sandbox --profile personal --once",
-    "generate-graphql-code": "ampx generate graphql-client-code --out amplify/function/graphql/ --profile personal"
+    "generate-graphql-code": "ampx generate graphql-client-code --out amplify/function/graphql/ --profile personal",
+    "smoke:real": "node scripts/real-smoke.mjs"
   },
   "dependencies": {
     "@aws-amplify/ui-react": "^6.5.4",

@@ -181,4 +181,32 @@ describe("LandingPage", () => {
     fireEvent.click(screen.getByText("Join Meeting"));
     expect(props.onJoinMeeting).not.toHaveBeenCalled();
   });
+
+  it("ignores keys other than Enter in the PIN field", () => {
+    const props = { ...defaultProps, onJoinMeeting: vi.fn().mockResolvedValue(undefined) };
+    render(<LandingPage {...props} />);
+    const input = screen.getByPlaceholderText("Enter meeting PIN");
+    fireEvent.change(input, { target: { value: "test-pin" } });
+    fireEvent.keyDown(input, { key: "a" });
+    fireEvent.keyDown(input, { key: "Tab" });
+    expect(props.onJoinMeeting).not.toHaveBeenCalled();
+  });
+
+  it("clears a validation error as soon as the PIN is edited", () => {
+    render(<LandingPage {...defaultProps} />);
+    fireEvent.click(screen.getByText("Join Meeting"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please enter a meeting PIN.");
+    fireEvent.change(screen.getByPlaceholderText("Enter meeting PIN"), { target: { value: "x" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("clears a validation error as soon as the name is edited", () => {
+    const props = { ...defaultProps, attendeeName: "", onAttendeeNameChange: vi.fn() };
+    render(<LandingPage {...props} />);
+    fireEvent.click(screen.getByText("Start Meeting"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please enter your name.");
+    fireEvent.change(screen.getByPlaceholderText("Enter your name"), { target: { value: "A" } });
+    expect(props.onAttendeeNameChange).toHaveBeenCalledWith("A");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

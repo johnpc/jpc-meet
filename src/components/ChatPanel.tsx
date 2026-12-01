@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, KeyboardEvent } from "react";
 import { View, Text, Button, Flex } from "@aws-amplify/ui-react";
 import { ChatMessageItem } from "./ChatMessage";
 import { useChatContext } from "../context/ChatContext";
+import { SidePanel } from "../features/panels/SidePanel";
 
 export const ChatPanel: React.FC = () => {
   const { messages, sendMessage, sendReaction, isChatOpen, toggleChat } =
@@ -36,25 +37,9 @@ export const ChatPanel: React.FC = () => {
   if (!isChatOpen) return null;
 
   return (
-    <View className="chat-panel">
-      <Flex
-        direction="row"
-        justifyContent="space-between"
-        alignItems="center"
-        style={{
-          padding: "12px 16px",
-          borderBottom: "1px solid #e0e0e0",
-        }}
-      >
-        <Text fontWeight="bold" fontSize="1rem">
-          Chat
-        </Text>
-        <Button size="small" variation="link" onClick={toggleChat}>
-          &times;
-        </Button>
-      </Flex>
-
+    <SidePanel title="Chat" onClose={toggleChat} testId="chat-panel">
       <View
+        className="chat-messages"
         style={{
           flex: 1,
           overflowY: "auto",
@@ -114,11 +99,16 @@ export const ChatPanel: React.FC = () => {
           </Button>
         </Flex>
         {sendError && (
-          <Text color="red" fontSize="0.75rem" style={{ marginTop: "4px" }}>
+          <Text
+            color="red"
+            fontSize="0.75rem"
+            style={{ marginTop: "4px" }}
+            role="alert"
+          >
             {sendError}
           </Text>
         )}
       </View>
-    </View>
+    </SidePanel>
   );
 };

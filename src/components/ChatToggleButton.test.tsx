@@ -1,92 +1,57 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import React from "react";
-
-const mockToggleChat = vi.fn();
-
-vi.mock("amazon-chime-sdk-component-library-react", () => ({
-  Chat: () => <span>chat-icon</span>,
-  ControlBarButton: ({
-    label,
-    onClick,
-  }: {
-    label: string;
-    onClick: () => void;
-  }) => (
-    <button onClick={onClick} data-testid="chat-toggle">
-      {label}
-    </button>
-  ),
-}));
-
-vi.mock("../context/ChatContext", () => ({
-  ChatContext: React.createContext(null),
-}));
-
+import { ThemeProvider } from "styled-components";
+import { lightTheme } from "amazon-chime-sdk-component-library-react";
 import { ChatContext } from "../context/ChatContext";
 import ChatToggleButton from "./ChatToggleButton";
 
+type ChatValue = NonNullable<React.ContextType<typeof ChatContext>>;
+
+function renderWithChat(overrides: Partial<ChatValue> = {}): { toggleChat: ReturnType<typeof vi.fn> } {
+  const toggleChat = vi.fn();
+  const value: ChatValue = {
+    messages: [],
+    sendMessage: () => ({}),
+    sendReaction: () => {},
+    unreadCount: 0,
+    isChatOpen: false,
+    toggleChat,
+    ...overrides,
+  };
+  render(
+    <ThemeProvider theme={lightTheme}>
+      <ChatContext.Provider value={value}>
+        <ChatToggleButton />
+      </ChatContext.Provider>
+    </ThemeProvider>,
+  );
+  return { toggleChat };
+}
+
 describe("ChatToggleButton", () => {
-  it("renders nothing when no context", () => {
-    const { container } = render(<ChatToggleButton />);
+  it("renders nothing outside a ChatProvider", () => {
+    const { container } = render(
+      <ThemeProvider theme={lightTheme}>
+        <ChatToggleButton />
+      </ThemeProvider>,
+    );
     expect(container.innerHTML).toBe("");
   });
 
-  it("renders Chat label when no unread", () => {
-    render(
-      <ChatContext.Provider
-        value={{
-          messages: [],
-          sendMessage: vi.fn().mockReturnValue({}),
-          sendReaction: vi.fn(),
-          unreadCount: 0,
-          isChatOpen: false,
-          toggleChat: mockToggleChat,
-          resetUnread: vi.fn(),
-        }}
-      >
-        <ChatToggleButton />
-      </ChatContext.Provider>,
-    );
-    expect(screen.getByText("Chat")).toBeInTheDocument();
+  it("reads 'Chat' when there is nothing unread", () => {
+    renderWithChat();
+    expect(screen.getByRole("button", { name: /^Chat$/ })).toBeInTheDocument();
   });
 
-  it("renders unread count in label", () => {
-    render(
-      <ChatContext.Provider
-        value={{
-          messages: [],
-          sendMessage: vi.fn().mockReturnValue({}),
-          sendReaction: vi.fn(),
-          unreadCount: 3,
-          isChatOpen: false,
-          toggleChat: mockToggleChat,
-          resetUnread: vi.fn(),
-        }}
-      >
-        <ChatToggleButton />
-      </ChatContext.Provider>,
-    );
-    expect(screen.getByText("Chat (3)")).toBeInTheDocument();
+  it("shows the unread count as a badge, keeping the label short", () => {
+    renderWithChat({ unreadCount: 3 });
+    expect(screen.getByRole("button", { name: /^Chat$/ })).toBeInTheDocument();
+    expect(screen.getByTestId("chat-toggle")).toHaveAttribute("data-count", "3");
   });
 
-  it("calls toggleChat on click", () => {
-    render(
-      <ChatContext.Provider
-        value={{
-          messages: [],
-          sendMessage: vi.fn().mockReturnValue({}),
-          sendReaction: vi.fn(),
-          unreadCount: 0,
-          isChatOpen: false,
-          toggleChat: mockToggleChat,
-          resetUnread: vi.fn(),
-        }}
-      >
-        <ChatToggleButton />
-      </ChatContext.Provider>,
-    );
-    fireEvent.click(screen.getByTestId("chat-toggle"));
-    expect(mockToggleChat).toHaveBeenCalled();
+  it("toggles the chat panel when clicked", () => {
+    const { toggleChat } = renderWithChat();
+    fireEvent.click(screen.getByRole("button", { name: /Chat/ }));
+    expect(toggleChat).toHaveBeenCalledTimes(1);
   });
 });

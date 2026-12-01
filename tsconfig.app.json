@@ -20,7 +20,9 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": { "@meeting-sdk": ["src/sdk/chime/index.tsx"] }
   },
-  "include": ["src", "amplify_outputs.json"]
+  "include": ["src", "e2e", "amplify_outputs.json"]
 }

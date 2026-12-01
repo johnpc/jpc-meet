@@ -1,18 +1,5 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  ReactNode,
-} from "react";
-import {
-  useAudioVideo,
-  useMeetingManager,
-  useRosterState,
-} from "amazon-chime-sdk-component-library-react";
-import { DataMessage } from "amazon-chime-sdk-js";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { useDataMessaging, useMeetingSession, useRoster } from "@meeting-sdk";
 
 interface NameChangePayload {
   attendeeId: string;
@@ -24,107 +11,60 @@ interface AttendeeNamesContextValue {
   broadcastNameChange: (newName: string) => void;
 }
 
-const AttendeeNamesContext = createContext<AttendeeNamesContextValue | null>(
-  null,
-);
+const AttendeeNamesContext = createContext<AttendeeNamesContextValue | null>(null);
 
-const NAME_CHANGE_TOPIC = "attendee-name-change";
-const MESSAGE_LIFETIME_MS = 300000;
+export const NAME_CHANGE_TOPIC = "attendee-name-change";
 
-export function AttendeeNamesProvider({ children }: { children: ReactNode }) {
-  const audioVideo = useAudioVideo();
-  const meetingManager = useMeetingManager();
-  const { roster } = useRosterState();
-  const [nameOverrides, setNameOverrides] = useState<Record<string, string>>(
-    {},
-  );
-  const nameOverridesRef = useRef(nameOverrides);
+export function displayNameFor(
+  attendeeId: string,
+  overrides: Record<string, string>,
+  roster: ReturnType<typeof useRoster>,
+): string {
+  if (overrides[attendeeId]) return overrides[attendeeId];
+  const entry = roster[attendeeId];
+  if (entry?.name) return entry.name;
+  return entry?.externalUserId?.split("#")[0] || "Guest";
+}
 
-  useEffect(() => {
-    nameOverridesRef.current = nameOverrides;
-  }, [nameOverrides]);
-
-  const handleNameChange = useCallback((dataMessage: DataMessage) => {
-    const text = new TextDecoder().decode(dataMessage.data);
-    let payload: NameChangePayload;
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      return;
-    }
-    setNameOverrides((prev) => ({
-      ...prev,
-      [payload.attendeeId]: payload.newName,
-    }));
-  }, []);
+export function AttendeeNamesProvider({ children }: { children: ReactNode }): JSX.Element {
+  const messaging = useDataMessaging();
+  const { localAttendeeId } = useMeetingSession();
+  const roster = useRoster();
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!audioVideo) return;
-
-    audioVideo.realtimeSubscribeToReceiveDataMessage(
-      NAME_CHANGE_TOPIC,
-      handleNameChange,
-    );
-
-    return () => {
-      audioVideo.realtimeUnsubscribeFromReceiveDataMessage(NAME_CHANGE_TOPIC);
-    };
-  }, [audioVideo, handleNameChange]);
+    if (!messaging.ready) return;
+    return messaging.subscribe(NAME_CHANGE_TOPIC, (text) => {
+      try {
+        const payload = JSON.parse(text) as NameChangePayload;
+        setOverrides((prev) => ({ ...prev, [payload.attendeeId]: payload.newName }));
+      } catch {
+        // ignore malformed peers
+      }
+    });
+  }, [messaging]);
 
   const broadcastNameChange = useCallback(
     (newName: string) => {
-      if (!audioVideo) return;
-
-      const config = meetingManager.meetingSessionConfiguration;
-      const attendeeId = config?.credentials?.attendeeId ?? "";
-      if (!attendeeId) return;
-
-      const payload: NameChangePayload = { attendeeId, newName };
-
-      audioVideo.realtimeSendDataMessage(
-        NAME_CHANGE_TOPIC,
-        JSON.stringify(payload),
-        MESSAGE_LIFETIME_MS,
-      );
-
-      setNameOverrides((prev) => ({
-        ...prev,
-        [attendeeId]: newName,
-      }));
+      if (!messaging.ready || !localAttendeeId) return;
+      const payload: NameChangePayload = { attendeeId: localAttendeeId, newName };
+      messaging.send(NAME_CHANGE_TOPIC, JSON.stringify(payload));
+      setOverrides((prev) => ({ ...prev, [localAttendeeId]: newName }));
     },
-    [audioVideo, meetingManager],
+    [messaging, localAttendeeId],
   );
 
   const getAttendeeName = useCallback(
-    (chimeAttendeeId: string): string => {
-      if (nameOverrides[chimeAttendeeId]) {
-        return nameOverrides[chimeAttendeeId];
-      }
-      const rosterEntry = roster[chimeAttendeeId];
-      if (rosterEntry?.name) {
-        return rosterEntry.name;
-      }
-      const externalUserId = rosterEntry?.externalUserId;
-      return externalUserId?.split("#")[0] || "Unknown";
-    },
-    [nameOverrides, roster],
+    (id: string) => displayNameFor(id, overrides, roster),
+    [overrides, roster],
   );
 
-  return (
-    <AttendeeNamesContext.Provider
-      value={{ getAttendeeName, broadcastNameChange }}
-    >
-      {children}
-    </AttendeeNamesContext.Provider>
-  );
+  const value = useMemo(() => ({ getAttendeeName, broadcastNameChange }), [getAttendeeName, broadcastNameChange]);
+  return <AttendeeNamesContext.Provider value={value}>{children}</AttendeeNamesContext.Provider>;
 }
 
-export function useAttendeeNamesContext() {
+export function useAttendeeNamesContext(): AttendeeNamesContextValue {
   const ctx = useContext(AttendeeNamesContext);
-  if (!ctx) {
-    throw new Error(
-      "useAttendeeNamesContext must be used within AttendeeNamesProvider",
-    );
-  }
+  if (!ctx) throw new Error("useAttendeeNamesContext must be used within AttendeeNamesProvider");
   return ctx;
 }

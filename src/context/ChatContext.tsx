@@ -1,12 +1,6 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { ChatMessage, useChat } from "../hooks/useChat";
+import { usePanels } from "../features/panels/PanelsContext";
 
 interface ChatContextType {
   messages: ChatMessage[];
@@ -15,59 +9,46 @@ interface ChatContextType {
   unreadCount: number;
   isChatOpen: boolean;
   toggleChat: () => void;
-  resetUnread: () => void;
 }
 
 export const ChatContext = createContext<ChatContextType | null>(null);
 
-export function ChatProvider({ children, senderName }: { children: React.ReactNode; senderName?: string }) {
+export function ChatProvider({
+  children,
+  senderName,
+}: {
+  children: React.ReactNode;
+  senderName?: string;
+}): JSX.Element {
   const { messages, sendMessage, sendReaction } = useChat(senderName);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const prevMessageCountRef = useRef(messages.length);
+  const panels = usePanels();
+  const prevCount = useRef(messages.length);
 
   useEffect(() => {
-    const newCount = messages.length - prevMessageCountRef.current;
-    if (newCount > 0 && !isChatOpen) {
-      setUnreadCount((prev) => prev + newCount);
-    }
-    prevMessageCountRef.current = messages.length;
-  }, [messages.length, isChatOpen]);
+    const delta = messages.length - prevCount.current;
+    prevCount.current = messages.length;
+    if (delta > 0) panels.chatMessagesArrived(delta);
+  }, [messages.length, panels]);
 
-  const toggleChat = useCallback(() => {
-    setIsChatOpen((prev) => {
-      if (!prev) {
-        setUnreadCount(0);
-      }
-      return !prev;
-    });
-  }, []);
+  const toggleChat = useCallback(() => panels.toggle("chat"), [panels]);
 
-  const resetUnread = useCallback(() => {
-    setUnreadCount(0);
-  }, []);
-
-  return (
-    <ChatContext.Provider
-      value={{
-        messages,
-        sendMessage,
-        sendReaction,
-        unreadCount,
-        isChatOpen,
-        toggleChat,
-        resetUnread,
-      }}
-    >
-      {children}
-    </ChatContext.Provider>
+  const value = useMemo(
+    () => ({
+      messages,
+      sendMessage,
+      sendReaction,
+      unreadCount: panels.unreadChat,
+      isChatOpen: panels.open === "chat",
+      toggleChat,
+    }),
+    [messages, sendMessage, sendReaction, panels.unreadChat, panels.open, toggleChat],
   );
+
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 
 export function useChatContext(): ChatContextType {
   const context = useContext(ChatContext);
-  if (!context) {
-    throw new Error("useChatContext must be used within a ChatProvider");
-  }
+  if (!context) throw new Error("useChatContext must be used within a ChatProvider");
   return context;
 }

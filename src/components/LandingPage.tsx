@@ -13,10 +13,12 @@ import {
   View,
 } from "@aws-amplify/ui-react";
 
-type LoadingAction = "start" | "join" | "auto" | null;
+import type { JoinIntent } from "../features/session/sessionMachine";
+
+export type LoadingAction = JoinIntent | null;
 
 interface LandingPageProps {
-  onJoinMeeting: (meetingPin: string, action?: LoadingAction) => Promise<void>;
+  onJoinMeeting: (meetingPin: string, intent?: JoinIntent) => Promise<void>;
   onStartMeeting: () => Promise<void>;
   loadingAction: LoadingAction;
   error: string;
@@ -76,7 +78,9 @@ export const LandingPage = ({
           gap={tokens.space.small}
           textAlign="center"
         >
-          <Heading level={2}>Video Conferencing Made Simple</Heading>
+          <Heading level={2} style={{ textWrap: "balance" }}>
+            Video Conferencing Made Simple
+          </Heading>
           <Text
             fontSize={tokens.fontSizes.large}
             color={tokens.colors.font.secondary}

@@ -94,13 +94,20 @@ export const ChatMessageItem: React.FC<ChatMessageProps> = ({
           size="small"
           variation="link"
           onClick={() => setShowPicker((prev) => !prev)}
-          style={{ padding: "2px 6px", fontSize: "0.85rem", cursor: "pointer" }}
+          className="reaction-add"
+          ariaLabel="Add reaction"
+          title="Add reaction"
         >
           +
         </Button>
       </Flex>
       {showPicker && (
-        <Flex direction="row" gap="2px" wrap="wrap" style={{ marginTop: "4px" }}>
+        <Flex
+          direction="row"
+          gap="2px"
+          wrap="wrap"
+          style={{ marginTop: "4px" }}
+        >
           {REACTION_EMOJIS.map((emoji) => (
             <Button
               key={emoji}
@@ -110,7 +117,11 @@ export const ChatMessageItem: React.FC<ChatMessageProps> = ({
                 onReaction(id, emoji);
                 setShowPicker(false);
               }}
-              style={{ padding: "2px 4px", fontSize: "1rem", cursor: "pointer" }}
+              style={{
+                padding: "2px 4px",
+                fontSize: "1rem",
+                cursor: "pointer",
+              }}
             >
               {emoji}
             </Button>

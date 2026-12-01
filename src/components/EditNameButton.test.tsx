@@ -14,21 +14,15 @@ vi.mock("amazon-chime-sdk-component-library-react", () => ({
 }));
 
 describe("EditNameButton", () => {
-  it("renders with the attendee name as label", () => {
+  it("is labelled with the action, not the current name", () => {
     render(<EditNameButton attendeeName="Alice" onNameChange={vi.fn()} />);
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-  });
-
-  it("truncates long names", () => {
-    render(
-      <EditNameButton attendeeName="VeryLongNameHere" onNameChange={vi.fn()} />,
-    );
-    expect(screen.getByText("VeryLongNa...")).toBeInTheDocument();
+    expect(screen.getByText("Change name")).toBeInTheDocument();
+    expect(screen.queryByText("Alice")).not.toBeInTheDocument();
   });
 
   it("opens the modal on click", () => {
     render(<EditNameButton attendeeName="Alice" onNameChange={vi.fn()} />);
-    fireEvent.click(screen.getByText("Alice"));
+    fireEvent.click(screen.getByText("Change name"));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
@@ -37,7 +31,7 @@ describe("EditNameButton", () => {
     render(
       <EditNameButton attendeeName="Alice" onNameChange={onNameChange} />,
     );
-    fireEvent.click(screen.getByText("Alice"));
+    fireEvent.click(screen.getByText("Change name"));
     const input = screen.getByLabelText("Display Name");
     fireEvent.change(input, { target: { value: "Bob" } });
     fireEvent.click(screen.getByText("Save"));
@@ -50,7 +44,7 @@ describe("EditNameButton", () => {
     render(
       <EditNameButton attendeeName="Alice" onNameChange={onNameChange} />,
     );
-    fireEvent.click(screen.getByText("Alice"));
+    fireEvent.click(screen.getByText("Change name"));
     fireEvent.click(screen.getByText("Cancel"));
     expect(onNameChange).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

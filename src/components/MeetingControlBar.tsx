@@ -1,114 +1,75 @@
 import { useState } from "react";
 import {
-  useAudioVideo,
-  useMeetingManager,
   ControlBar,
   ControlBarButton,
+  Dots,
   LeaveMeeting,
-  AudioInputControl,
-  VideoInputControl,
-  AudioOutputControl,
-  useContentShareControls,
-  ScreenShare,
-  Record,
   Pause,
   Play,
-  Dots,
+  Record,
 } from "amazon-chime-sdk-component-library-react";
-import { Loader, Text } from "@aws-amplify/ui-react";
-import { useRecording } from "../hooks/useRecording";
+import { Loader } from "@aws-amplify/ui-react";
+import { AudioInputControl, AudioOutputControl, VideoInputControl } from "@meeting-sdk";
+import { useRecording } from "../features/recording/useRecording";
+import { ShareButton } from "../features/share/ShareButton";
+import { ShareNotice } from "../features/share/ShareNotice";
+import { useScreenShare } from "../features/share/useScreenShare";
+import { PeopleToggleButton } from "../features/panels/PeopleToggleButton";
 import ChatToggleButton from "./ChatToggleButton";
 import { EditNameButton } from "./EditNameButton";
 
 export interface MeetingControlBarProps {
-  attendeeName?: string;
-  onNameChange?: (newName: string) => void;
+  attendeeName: string;
+  onNameChange: (newName: string) => void;
+  onLeave: () => void;
 }
 
-const MeetingControlBar = ({
-  attendeeName,
-  onNameChange,
-}: MeetingControlBarProps) => {
-  const audioVideo = useAudioVideo();
-  const meetingManager = useMeetingManager();
-  const { toggleContentShare } = useContentShareControls();
-  const {
-    recordingLabel,
-    iconType,
-    clickAction,
-    handleRecord,
-    handleDownloadRecording,
-  } = useRecording();
+const RECORDING_ICONS = {
+  record: <Record />,
+  pause: <Pause />,
+  loader: <Loader />,
+  play: <Play />,
+};
+
+const MeetingControlBar = ({ attendeeName, onNameChange, onLeave }: MeetingControlBarProps): JSX.Element => {
+  const share = useScreenShare();
+  const recording = useRecording();
   const [showMore, setShowMore] = useState(false);
-
-  const iconMap = {
-    record: <Record />,
-    pause: <Pause />,
-    loader: <Loader />,
-    play: <Play />,
-  };
-
-  const clickMap = {
-    noop: () => console.log("wait for it..."),
-    download: () => handleDownloadRecording(),
-    toggle: () => handleRecord(),
-  };
-
-  if (!audioVideo) {
-    return null;
-  }
 
   return (
     <>
-      <div className="control-bar-wrapper">
+      <ShareNotice notice={share.notice} onDismiss={share.dismissNotice} />
+      <div className="control-bar-wrapper" data-testid="control-bar">
         <ControlBar showLabels={true} responsive={false} layout="bottom">
-          <ControlBarButton
-            icon={<LeaveMeeting />}
-            onClick={() => meetingManager.leave()}
-            label="Leave"
-          />
+          <ControlBarButton icon={<LeaveMeeting />} onClick={onLeave} label="Leave" />
           <AudioInputControl />
           <VideoInputControl />
-          <ControlBarButton
-            icon={<ScreenShare />}
-            onClick={() => toggleContentShare()}
-            label="Share"
-          />
+          <ShareButton share={share} />
           <ChatToggleButton />
-          <ControlBarButton
-            icon={<Dots />}
-            onClick={() => setShowMore(!showMore)}
-            label="More"
-          />
+          <PeopleToggleButton />
+          <ControlBarButton icon={<Dots />} onClick={() => setShowMore(!showMore)} label="More" isSelected={showMore} />
         </ControlBar>
       </div>
       {showMore && (
-        <div className="more-controls-overlay" onClick={() => setShowMore(false)}>
-          <div
-            className="more-controls-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="more-controls-overlay" onClick={() => setShowMore(false)} data-testid="more-menu">
+          <div className="more-controls-panel" onClick={(e) => e.stopPropagation()}>
             <ControlBar showLabels={true} responsive={false} layout="bottom">
               <ControlBarButton
-                icon={iconMap[iconType]}
+                icon={RECORDING_ICONS[recording.icon]}
                 onClick={() => {
-                  clickMap[clickAction]();
+                  void recording.activate();
                   setShowMore(false);
                 }}
-                label={
-                  (
-                    <Text textAlign={"center"}>{recordingLabel}</Text>
-                  ) as unknown as string
-                }
+                label={recording.label}
               />
               <AudioOutputControl />
-              {attendeeName && onNameChange && (
-                <EditNameButton
-                  attendeeName={attendeeName}
-                  onNameChange={onNameChange}
-                />
-              )}
+              <EditNameButton attendeeName={attendeeName} onNameChange={onNameChange} />
             </ControlBar>
+            {recording.state.phase === "idle" && recording.state.error && (
+              <p className="more-controls-error" role="alert">
+                {recording.state.error}
+              </p>
+            )}
           </div>
         </div>
       )}

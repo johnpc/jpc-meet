@@ -1,110 +1,107 @@
-import { FeaturedVideoTileProvider } from "amazon-chime-sdk-component-library-react";
-import config from "../amplify_outputs.json";
-import { Amplify } from "aws-amplify";
-import { MeetingProvider } from "amazon-chime-sdk-component-library-react";
-import MeetingControlBar from "./components/MeetingControlBar";
-import VideoMeeting from "./components/VideoMeeting";
-import { Header } from "./components/Header";
-import { LandingPage } from "./components/LandingPage";
-import { Card, useTheme, View } from "@aws-amplify/ui-react";
+import { View, useTheme } from "@aws-amplify/ui-react";
 import "@aws-amplify/ui-react/styles.css";
 import "./App.css";
-import { CopyLink } from "./components/CopyLink";
-import { AttendeeList } from "./components/AttendeeList";
-import { useMeeting } from "./hooks/useMeeting";
-import {
-  AttendeeNamesProvider,
-  useAttendeeNamesContext,
-} from "./context/AttendeeNamesContext";
-import { ChatProvider } from "./context/ChatContext";
+import { MeetingProvider, configure, isFake } from "@meeting-sdk";
+import MeetingControlBar from "./components/MeetingControlBar";
+import { Header } from "./components/Header";
+import { LandingPage } from "./components/LandingPage";
+import { MeetingLeft } from "./components/MeetingLeft";
+import { ConnectionBanner } from "./components/ConnectionBanner";
 import { ChatPanel } from "./components/ChatPanel";
+import { AttendeeNamesProvider, useAttendeeNamesContext } from "./context/AttendeeNamesContext";
+import { ChatProvider } from "./context/ChatContext";
+import { LayoutProvider } from "./features/layout/LayoutContext";
+import { PanelsProvider } from "./features/panels/PanelsContext";
+import { PeoplePanel } from "./features/panels/PeoplePanel";
+import { sanitizeName, useMeeting } from "./features/session/useMeeting";
+import type { SessionState } from "./features/session/sessionMachine";
+import { MeetingStage } from "./features/stage/MeetingStage";
 
-Amplify.configure(config);
+configure();
 
-function MeetingView({
-  joinedMeetingId,
-  attendeeName,
-  setAttendeeName,
-}: {
-  joinedMeetingId: string;
+interface MeetingViewProps {
+  session: Extract<SessionState, { phase: "joined" }>;
   attendeeName: string;
   setAttendeeName: (name: string) => void;
-}) {
-  const { broadcastNameChange } = useAttendeeNamesContext();
+  onLeave: () => void;
+}
 
-  const handleNameChange = (newName: string) => {
-    setAttendeeName(newName);
-    broadcastNameChange(newName);
+function MeetingView({ session, attendeeName, setAttendeeName, onLeave }: MeetingViewProps): JSX.Element {
+  const { broadcastNameChange } = useAttendeeNamesContext();
+  const handleNameChange = (newName: string): void => {
+    const clean = sanitizeName(newName);
+    setAttendeeName(clean);
+    broadcastNameChange(clean);
   };
 
   return (
-    <ChatProvider senderName={attendeeName}>
-      <AttendeeList />
-      <div className="meeting-layout">
-        <Card variation="elevated" style={{ flex: 1 }}>
-          <VideoMeeting />
-          <CopyLink
-            link={`${window.location.protocol}//${window.location.hostname}/${joinedMeetingId}`}
-          />
-        </Card>
-        <ChatPanel />
-      </div>
-      <MeetingControlBar
-        attendeeName={attendeeName}
-        onNameChange={handleNameChange}
-      />
-    </ChatProvider>
+    <PanelsProvider>
+      <ChatProvider senderName={attendeeName}>
+        <LayoutProvider>
+          <div className="meeting-shell" data-testid="meeting-view">
+            <ConnectionBanner reconnecting={session.reconnecting} />
+            <div className="meeting-body">
+              <MeetingStage localName={attendeeName} />
+              <ChatPanel />
+              <PeoplePanel meetingId={session.meetingId} />
+            </div>
+            <MeetingControlBar attendeeName={attendeeName} onNameChange={handleNameChange} onLeave={onLeave} />
+          </div>
+        </LayoutProvider>
+      </ChatProvider>
+    </PanelsProvider>
   );
 }
 
-function MeetingApp() {
+function MeetingApp(): JSX.Element {
   const { tokens } = useTheme();
-  const {
-    joinedMeetingId,
-    loadingAction,
-    error,
-    handleJoinMeeting,
-    handleStartMeeting,
-    attendeeName,
-    setAttendeeName,
-  } = useMeeting();
+  const { session, attendeeName, setAttendeeName, startMeeting, joinMeeting, leaveMeeting, goHome } = useMeeting();
+  const inMeeting = session.phase === "joined";
 
   return (
-    <>
-      <Header />
-      <View marginTop={tokens.space.medium}>
-        {joinedMeetingId ? (
-          <AttendeeNamesProvider>
-            <MeetingView
-              joinedMeetingId={joinedMeetingId}
-              attendeeName={attendeeName}
-              setAttendeeName={setAttendeeName}
-            />
-          </AttendeeNamesProvider>
-        ) : (
-          <>
-            <LandingPage
-              onJoinMeeting={handleJoinMeeting}
-              onStartMeeting={handleStartMeeting}
-              loadingAction={loadingAction}
-              error={error}
-              attendeeName={attendeeName}
-              onAttendeeNameChange={setAttendeeName}
-            />
-            <MeetingControlBar />
-          </>
-        )}
-      </View>
-    </>
+    <div className={`app ${inMeeting ? "app--meeting" : ""}`}>
+      <Header compact={inMeeting} />
+      {isFake && (
+        <div className="fake-badge" data-testid="fake-badge" title="Deterministic in-browser meeting; no network">
+          Demo mode
+        </div>
+      )}
+      {session.phase === "joined" ? (
+        <AttendeeNamesProvider>
+          <MeetingView
+            session={session}
+            attendeeName={attendeeName}
+            setAttendeeName={setAttendeeName}
+            onLeave={() => void leaveMeeting()}
+          />
+        </AttendeeNamesProvider>
+      ) : session.phase === "left" ? (
+        <MeetingLeft
+          reason={session.reason}
+          meetingId={session.meetingId}
+          onRejoin={() => void joinMeeting(session.meetingId, "join")}
+          onHome={goHome}
+        />
+      ) : (
+        <View marginTop={tokens.space.medium}>
+          <LandingPage
+            onJoinMeeting={joinMeeting}
+            onStartMeeting={startMeeting}
+            loadingAction={session.phase === "connecting" ? session.intent : null}
+            error={session.phase === "idle" ? session.error ?? "" : ""}
+            attendeeName={attendeeName}
+            onAttendeeNameChange={setAttendeeName}
+          />
+        </View>
+      )}
+    </div>
   );
 }
 
-function App() {
+function App(): JSX.Element {
   return (
     <MeetingProvider>
-      <FeaturedVideoTileProvider>
-        <MeetingApp />
-      </FeaturedVideoTileProvider>
+      <MeetingApp />
     </MeetingProvider>
   );
 }

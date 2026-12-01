@@ -1,4 +1,5 @@
-Feature: Landing Page
+Feature: Landing page
+  The front door: start a new meeting or join one by PIN.
 
   Scenario: Page loads with meeting controls
     Given I am on the landing page
@@ -11,3 +12,14 @@ Feature: Landing Page
     When I clear the name input
     And I click "Start Meeting"
     Then I should see a validation error
+
+  Scenario: Rejects a malformed meeting PIN
+    Given I am on the landing page
+    When I enter the meeting PIN "bad pin!"
+    And I click "Join Meeting"
+    Then I should see the error "Invalid meeting PIN"
+
+  Scenario: Shows the backend error when a meeting cannot be joined
+    Given I am on the landing page with the "joinfail" scenario
+    When I click "Start Meeting"
+    Then I should see the error "could not be found"
