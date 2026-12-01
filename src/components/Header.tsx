@@ -1,50 +1,25 @@
-import {
-  Card,
-  View,
-  Heading,
-  Text,
-  useTheme,
-  Grid,
-  Image,
-  Flex,
-} from "@aws-amplify/ui-react";
+import { Heading, Image, Text } from "@aws-amplify/ui-react";
 
-export const Header = () => {
-  const { tokens } = useTheme();
-  const goHome = () => {
+export const Header = ({ compact = false }: { compact?: boolean }): JSX.Element => {
+  const goHome = (): void => {
     window.location.href = "/";
   };
 
   return (
-    <Grid templateColumns="4fr" templateRows="4rem" gap={tokens.space.small}>
-      <View>
-        <Card onClick={() => goHome()}>
-          <Flex
-            direction="row"
-            justifyContent="flex-start"
-            alignItems="stretch"
-            alignContent="flex-start"
-            wrap="nowrap"
-            gap="1rem"
-          >
-            <View height="2rem">
-              <Image
-                objectFit={"initial"}
-                src="/maskable.png"
-                alt="icon"
-                borderRadius={tokens.radii.large}
-                height={"50px"}
-              ></Image>
-            </View>
-            <View height="2rem">
-              <Heading level={5}>meet.jpc.io</Heading>
-              <Text as="span" fontSize={"small"}>
-                Zero-auth video conferencing
-              </Text>
-            </View>
-          </Flex>
-        </Card>
-      </View>
-    </Grid>
+    <header className={`app-header ${compact ? "app-header--compact" : ""}`}>
+      <button type="button" className="app-brand" onClick={goHome} aria-label="meet.jpc.io home">
+        <Image objectFit="initial" src="/maskable.png" alt="" className="app-logo" />
+        <span className="app-brand-text">
+          <Heading level={5} className="app-title">
+            meet.jpc.io
+          </Heading>
+          {!compact && (
+            <Text as="span" fontSize="small">
+              Zero-auth video conferencing
+            </Text>
+          )}
+        </span>
+      </button>
+    </header>
   );
 };

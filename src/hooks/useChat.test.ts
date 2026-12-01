@@ -1,359 +1,220 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
+import { MeetingProvider } from "@meeting-sdk";
+import { connectFakeMeeting, fakeStore } from "../test/meeting";
+import { CHAT_MESSAGE_TOPIC, CHAT_REACTION_TOPIC, toggleReaction, useChat, type ChatMessage } from "./useChat";
 
-const mockRealtimeSendDataMessage = vi.fn();
-const mockRealtimeSubscribeToReceiveDataMessage = vi.fn();
-const mockRealtimeUnsubscribeFromReceiveDataMessage = vi.fn();
-
-const mockAudioVideo = {
-  realtimeSendDataMessage: mockRealtimeSendDataMessage,
-  realtimeSubscribeToReceiveDataMessage:
-    mockRealtimeSubscribeToReceiveDataMessage,
-  realtimeUnsubscribeFromReceiveDataMessage:
-    mockRealtimeUnsubscribeFromReceiveDataMessage,
-};
-
-let audioVideoValue: typeof mockAudioVideo | null = mockAudioVideo;
-
-vi.mock("amazon-chime-sdk-component-library-react", () => ({
-  useAudioVideo: () => audioVideoValue,
-}));
-
-vi.mock("../utils/attendee", () => ({
-  generateAttendeeName: () => "Test User",
-}));
-
-import { useChat } from "./useChat";
-
-function createDataMessage(
-  topic: string,
-  payload: object,
-  overrides: Partial<{
-    senderAttendeeId: string;
-    senderExternalUserId: string;
-    timestampMs: number;
-    throttled: boolean;
-  }> = {},
-) {
-  return {
-    topic,
-    data: new TextEncoder().encode(JSON.stringify(payload)),
-    senderAttendeeId: overrides.senderAttendeeId ?? "attendee-1",
-    senderExternalUserId: overrides.senderExternalUserId ?? "external-1",
-    timestampMs: overrides.timestampMs ?? 1000,
-    throttled: overrides.throttled ?? false,
-  };
+function wrapper({ children }: { children: ReactNode }): JSX.Element {
+  return createElement(MeetingProvider, null, children);
 }
 
+function peerMessage(id: string, text = "Hi there", senderName = "Remote User"): string {
+  return JSON.stringify({ senderName, message: text, messageId: id, timestamp: 1700000000 });
+}
+
+function peerReaction(messageId: string, emoji: string, senderName = "Remote User"): string {
+  return JSON.stringify({ messageId, emoji, senderName });
+}
+
+describe("toggleReaction", () => {
+  const base: ChatMessage[] = [
+    { id: "1", senderName: "A", text: "x", timestamp: 1, reactions: {} },
+    { id: "2", senderName: "B", text: "y", timestamp: 2, reactions: { "👍": ["A"] } },
+  ];
+
+  it("adds a reaction for someone who has not reacted yet", () => {
+    const next = toggleReaction(base, "1", "🎉", "Bob");
+    expect(next[0].reactions).toEqual({ "🎉": ["Bob"] });
+    expect(next[1]).toBe(base[1]);
+  });
+
+  it("appends to an existing emoji without touching other reactors", () => {
+    const next = toggleReaction(base, "2", "👍", "Bob");
+    expect(next[1].reactions).toEqual({ "👍": ["A", "Bob"] });
+  });
+
+  it("removes the reaction when the same person toggles again and drops empty emojis", () => {
+    const next = toggleReaction(base, "2", "👍", "A");
+    expect(next[1].reactions).toEqual({});
+    expect(base[1].reactions).toEqual({ "👍": ["A"] });
+  });
+
+  it("leaves the list untouched when the message id is unknown", () => {
+    expect(toggleReaction(base, "nope", "👍", "A")).toEqual(base);
+  });
+});
+
 describe("useChat", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    audioVideoValue = mockAudioVideo;
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it("sendMessage calls realtimeSendDataMessage with correct args", () => {
-    const { result } = renderHook(() => useChat());
+  it("sendMessage publishes a trimmed payload with the sender's name and echoes it locally", () => {
+    connectFakeMeeting();
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useChat("Custom Name"), { wrapper });
 
     act(() => {
-      result.current.sendMessage("Hello world");
+      result.current.sendMessage("  Hello world  ");
     });
 
-    expect(mockRealtimeSendDataMessage).toHaveBeenCalledTimes(1);
-    const [topic, payloadStr, lifetime] =
-      mockRealtimeSendDataMessage.mock.calls[0];
-    expect(topic).toBe("chat-message");
-    expect(lifetime).toBe(300000);
-
-    const payload = JSON.parse(payloadStr);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    const [topic, payloadStr] = sendSpy.mock.calls[0];
+    expect(topic).toBe(CHAT_MESSAGE_TOPIC);
+    const payload = JSON.parse(payloadStr) as { message: string; senderName: string; messageId: string; timestamp: number };
     expect(payload.message).toBe("Hello world");
-    expect(payload.senderName).toBe("Test User");
-    expect(payload.messageId).toBeDefined();
-    expect(payload.timestamp).toBeDefined();
-  });
-
-  it("incoming DataMessage on chat-message topic adds to messages state", () => {
-    const { result } = renderHook(() => useChat());
-
-    // Capture the callback registered for chat-message
-    const chatMessageCallback =
-      mockRealtimeSubscribeToReceiveDataMessage.mock.calls.find(
-        (call) => call[0] === "chat-message",
-      )?.[1];
-    expect(chatMessageCallback).toBeDefined();
-
-    const incomingPayload = {
-      senderName: "Remote User",
-      message: "Hi there",
-      messageId: "msg-123",
-      timestamp: 1700000000,
-    };
-
-    act(() => {
-      chatMessageCallback(createDataMessage("chat-message", incomingPayload));
-    });
-
+    expect(payload.senderName).toBe("Custom Name");
+    expect(payload.messageId).toBeTruthy();
+    expect(payload.timestamp).toBeGreaterThan(0);
     expect(result.current.messages).toHaveLength(1);
-    expect(result.current.messages[0]).toMatchObject({
-      id: "msg-123",
-      senderName: "Remote User",
-      text: "Hi there",
-      timestamp: 1700000000,
-      reactions: {},
-    });
+    expect(result.current.messages[0]).toMatchObject({ id: payload.messageId, text: "Hello world", reactions: {} });
   });
 
-  it("sendReaction calls realtimeSendDataMessage with correct args", () => {
-    const { result } = renderHook(() => useChat());
+  it("generates an attendee name when none is given", () => {
+    connectFakeMeeting();
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useChat(), { wrapper });
+    expect(result.current.senderName).toMatch(/^\w+ \w+$/);
+    act(() => {
+      result.current.sendMessage("yo");
+    });
+    const payload = JSON.parse(sendSpy.mock.calls[0][1]) as { senderName: string };
+    expect(payload.senderName).toBe(result.current.senderName);
+  });
 
-    // First send a message to have something to react to
+  it("picks up a later sender name change", () => {
+    connectFakeMeeting();
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result, rerender } = renderHook(({ name }: { name?: string }) => useChat(name), {
+      wrapper,
+      initialProps: { name: "First" },
+    });
+    rerender({ name: "Second" });
+    act(() => {
+      result.current.sendMessage("yo");
+    });
+    const payload = JSON.parse(sendSpy.mock.calls[0][1]) as { senderName: string };
+    expect(payload.senderName).toBe("Second");
+  });
+
+  it("adds an incoming chat message from a peer", () => {
+    connectFakeMeeting();
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
+    act(() => fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage("msg-123")));
+    expect(result.current.messages).toEqual([
+      { id: "msg-123", senderName: "Remote User", text: "Hi there", timestamp: 1700000000, reactions: {} },
+    ]);
+  });
+
+  it("deduplicates incoming messages with the same id", () => {
+    connectFakeMeeting();
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
+    act(() => fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage("dup-1")));
+    act(() => fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage("dup-1")));
+    expect(result.current.messages).toHaveLength(1);
+  });
+
+  it("keeps only the newest 500 messages", () => {
+    connectFakeMeeting();
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
+    act(() => {
+      for (let i = 0; i < 501; i++) fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage(`m-${i}`));
+    });
+    expect(result.current.messages).toHaveLength(500);
+    expect(result.current.messages[0].id).toBe("m-1");
+    expect(result.current.messages[499].id).toBe("m-500");
+  });
+
+  it("sendReaction publishes the reaction and toggles it locally", () => {
+    connectFakeMeeting();
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
     act(() => {
       result.current.sendMessage("Hello");
     });
-
     const messageId = result.current.messages[0].id;
-    mockRealtimeSendDataMessage.mockClear();
+    sendSpy.mockClear();
 
-    act(() => {
-      result.current.sendReaction(messageId, "👍");
-    });
+    act(() => result.current.sendReaction(messageId, "👍"));
+    expect(sendSpy).toHaveBeenCalledWith(CHAT_REACTION_TOPIC, peerReaction(messageId, "👍", "Me"));
+    expect(result.current.messages[0].reactions).toEqual({ "👍": ["Me"] });
 
-    expect(mockRealtimeSendDataMessage).toHaveBeenCalledTimes(1);
-    const [topic, payloadStr, lifetime] =
-      mockRealtimeSendDataMessage.mock.calls[0];
-    expect(topic).toBe("chat-reaction");
-    expect(lifetime).toBe(300000);
-
-    const payload = JSON.parse(payloadStr);
-    expect(payload.messageId).toBe(messageId);
-    expect(payload.emoji).toBe("👍");
-    expect(payload.senderName).toBe("Test User");
+    act(() => result.current.sendReaction(messageId, "👍"));
+    expect(result.current.messages[0].reactions).toEqual({});
   });
 
-  it("incoming reaction DataMessage updates the message reactions", () => {
-    const { result } = renderHook(() => useChat());
+  it("applies and un-applies a peer's reaction", () => {
+    connectFakeMeeting();
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
+    act(() => fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage("m1")));
+    act(() => fakeStore.receive(CHAT_REACTION_TOPIC, peerReaction("m1", "🔥", "Bob")));
+    expect(result.current.messages[0].reactions).toEqual({ "🔥": ["Bob"] });
+    act(() => fakeStore.receive(CHAT_REACTION_TOPIC, peerReaction("m1", "🔥", "Bob")));
+    expect(result.current.messages[0].reactions).toEqual({});
+  });
 
-    // Send a message first
+  it("drops malformed chat and reaction payloads with a warning", () => {
+    connectFakeMeeting();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
+    act(() => fakeStore.receive(CHAT_MESSAGE_TOPIC, "not valid json {{{"));
+    act(() => fakeStore.receive(CHAT_REACTION_TOPIC, "<<<invalid>>>"));
+    expect(result.current.messages).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(CHAT_MESSAGE_TOPIC));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(CHAT_REACTION_TOPIC));
+  });
+
+  it("does nothing before the session is connected", () => {
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
     act(() => {
       result.current.sendMessage("Hello");
-    });
-
-    const messageId = result.current.messages[0].id;
-
-    // Capture the reaction callback
-    const reactionCallback =
-      mockRealtimeSubscribeToReceiveDataMessage.mock.calls.find(
-        (call) => call[0] === "chat-reaction",
-      )?.[1];
-    expect(reactionCallback).toBeDefined();
-
-    const reactionPayload = {
-      messageId,
-      emoji: "🎉",
-      senderName: "Remote User",
-    };
-
-    act(() => {
-      reactionCallback(createDataMessage("chat-reaction", reactionPayload));
-    });
-
-    expect(result.current.messages[0].reactions).toEqual({
-      "🎉": ["Remote User"],
-    });
-  });
-
-  it("unsubscribes from both topics on unmount", () => {
-    const { unmount } = renderHook(() => useChat());
-
-    unmount();
-
-    expect(mockRealtimeUnsubscribeFromReceiveDataMessage).toHaveBeenCalledTimes(
-      2,
-    );
-    expect(mockRealtimeUnsubscribeFromReceiveDataMessage).toHaveBeenCalledWith(
-      "chat-message",
-    );
-    expect(mockRealtimeUnsubscribeFromReceiveDataMessage).toHaveBeenCalledWith(
-      "chat-reaction",
-    );
-  });
-
-  it("sendMessage and sendReaction are no-ops when audioVideo is null", () => {
-    audioVideoValue = null;
-
-    const { result } = renderHook(() => useChat());
-
-    act(() => {
-      result.current.sendMessage("Hello");
-    });
-
-    act(() => {
       result.current.sendReaction("some-id", "👍");
     });
-
-    expect(mockRealtimeSendDataMessage).not.toHaveBeenCalled();
+    expect(sendSpy).not.toHaveBeenCalled();
     expect(result.current.messages).toHaveLength(0);
   });
 
-  it("sendMessage returns error and does not send when payload exceeds 2048 bytes", () => {
-    const { result } = renderHook(() => useChat());
-
-    // Generate a message long enough to exceed 2048 bytes when serialized as JSON payload
-    const longMessage = "x".repeat(2100);
-    let sendResult: { error?: string } = {};
-
+  it("subscribes once the session connects and unsubscribes on unmount", () => {
+    const { result, unmount } = renderHook(() => useChat("Me"), { wrapper });
     act(() => {
-      sendResult = result.current.sendMessage(longMessage);
+      connectFakeMeeting();
     });
-
-    expect(sendResult.error).toBe("Message is too long to send");
-    expect(mockRealtimeSendDataMessage).not.toHaveBeenCalled();
-    expect(result.current.messages).toHaveLength(0);
-  });
-
-  it("uses provided senderName instead of generated name", () => {
-    const { result } = renderHook(() => useChat("Custom Name"));
-
-    act(() => {
-      result.current.sendMessage("Hello world");
-    });
-
-    expect(mockRealtimeSendDataMessage).toHaveBeenCalledTimes(1);
-    const [, payloadStr] = mockRealtimeSendDataMessage.mock.calls[0];
-    const payload = JSON.parse(payloadStr);
-    expect(payload.senderName).toBe("Custom Name");
-  });
-
-  it("handleChatMessage drops malformed payloads without crashing", () => {
-    renderHook(() => useChat());
-
-    const chatMessageCallback =
-      mockRealtimeSubscribeToReceiveDataMessage.mock.calls.find(
-        (call) => call[0] === "chat-message",
-      )?.[1];
-    expect(chatMessageCallback).toBeDefined();
-
-    // Send invalid JSON - should not throw
-    const malformedMessage = {
-      topic: "chat-message",
-      data: new TextEncoder().encode("not valid json {{{"),
-      senderAttendeeId: "attendee-1",
-      senderExternalUserId: "external-1",
-      timestampMs: 1000,
-      throttled: false,
-    };
-
-    expect(() => {
-      act(() => {
-        chatMessageCallback(malformedMessage);
-      });
-    }).not.toThrow();
-  });
-
-  it("deduplicates incoming messages with the same messageId", () => {
-    const { result } = renderHook(() => useChat());
-
-    const chatMessageCallback =
-      mockRealtimeSubscribeToReceiveDataMessage.mock.calls.find(
-        (call) => call[0] === "chat-message",
-      )?.[1];
-
-    const payload = {
-      senderName: "User",
-      message: "Hello",
-      messageId: "dup-1",
-      timestamp: 1000,
-    };
-
-    act(() => {
-      chatMessageCallback(createDataMessage("chat-message", payload));
-    });
-    act(() => {
-      chatMessageCallback(createDataMessage("chat-message", payload));
-    });
-
+    act(() => fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage("late")));
     expect(result.current.messages).toHaveLength(1);
+
+    unmount();
+    const probe = vi.fn();
+    fakeStore.subscribeTopic(CHAT_MESSAGE_TOPIC, probe);
+    fakeStore.subscribeTopic(CHAT_REACTION_TOPIC, probe);
+    fakeStore.receive(CHAT_MESSAGE_TOPIC, peerMessage("after"));
+    fakeStore.receive(CHAT_REACTION_TOPIC, peerReaction("after", "x"));
+    expect(probe).toHaveBeenCalledTimes(2);
   });
 
-  it("toggling a reaction removes it when already present", () => {
-    const { result } = renderHook(() => useChat());
-
+  it("refuses to send a message over 2048 bytes", () => {
+    connectFakeMeeting();
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
+    let outcome: { error?: string } = {};
     act(() => {
-      result.current.sendMessage("Hello");
+      outcome = result.current.sendMessage("x".repeat(2100));
     });
-
-    const messageId = result.current.messages[0].id;
-
-    act(() => {
-      result.current.sendReaction(messageId, "\u{1F44D}");
-    });
-    expect(result.current.messages[0].reactions["\u{1F44D}"]).toEqual(["Test User"]);
-
-    act(() => {
-      result.current.sendReaction(messageId, "\u{1F44D}");
-    });
-    expect(result.current.messages[0].reactions["\u{1F44D}"]).toBeUndefined();
+    expect(outcome.error).toBe("Message is too long to send");
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(result.current.messages).toHaveLength(0);
   });
 
-  it("incoming reaction toggle removes sender when already reacted", () => {
-    const { result } = renderHook(() => useChat());
-
-    act(() => {
-      result.current.sendMessage("Hello");
-    });
-    const messageId = result.current.messages[0].id;
-
-    const reactionCallback =
-      mockRealtimeSubscribeToReceiveDataMessage.mock.calls.find(
-        (call) => call[0] === "chat-reaction",
-      )?.[1];
-
-    const payload = { messageId, emoji: "\u{1F525}", senderName: "Bob" };
-
-    act(() => {
-      reactionCallback(createDataMessage("chat-reaction", payload));
-    });
-    expect(result.current.messages[0].reactions["\u{1F525}"]).toEqual(["Bob"]);
-
-    act(() => {
-      reactionCallback(createDataMessage("chat-reaction", payload));
-    });
-    expect(result.current.messages[0].reactions["\u{1F525}"]).toBeUndefined();
-  });
-
-  it("sendMessage does not add message when text is empty", () => {
-    const { result } = renderHook(() => useChat());
-
+  it("ignores blank messages", () => {
+    connectFakeMeeting();
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useChat("Me"), { wrapper });
     act(() => {
       result.current.sendMessage("   ");
     });
-
-    expect(mockRealtimeSendDataMessage).not.toHaveBeenCalled();
+    expect(sendSpy).not.toHaveBeenCalled();
     expect(result.current.messages).toHaveLength(0);
-  });
-
-  it("handleChatReaction drops malformed payloads without crashing", () => {
-    renderHook(() => useChat());
-
-    const reactionCallback =
-      mockRealtimeSubscribeToReceiveDataMessage.mock.calls.find(
-        (call) => call[0] === "chat-reaction",
-      )?.[1];
-    expect(reactionCallback).toBeDefined();
-
-    // Send invalid JSON - should not throw
-    const malformedMessage = {
-      topic: "chat-reaction",
-      data: new TextEncoder().encode("<<<invalid>>>"),
-      senderAttendeeId: "attendee-1",
-      senderExternalUserId: "external-1",
-      timestampMs: 1000,
-      throttled: false,
-    };
-
-    expect(() => {
-      act(() => {
-        reactionCallback(malformedMessage);
-      });
-    }).not.toThrow();
   });
 });

@@ -95,6 +95,8 @@ export const ChatMessageItem: React.FC<ChatMessageProps> = ({
           variation="link"
           onClick={() => setShowPicker((prev) => !prev)}
           style={{ padding: "2px 6px", fontSize: "0.85rem", cursor: "pointer" }}
+          ariaLabel="Add reaction"
+          title="Add reaction"
         >
           +
         </Button>

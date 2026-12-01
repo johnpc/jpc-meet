@@ -11,6 +11,14 @@ const amplifyMockPath = path.resolve(
 );
 const needsAmplifyMock = !existsSync(amplifyOutputsPath);
 
+// `@meeting-sdk` picks the backend. VITE_FAKE_BACKEND=1 (CI, demos) uses the
+// deterministic in-browser fake; anything else uses Amazon Chime + Amplify.
+const useFakeSdk = process.env.VITE_FAKE_BACKEND === "1";
+const meetingSdkPath = path.resolve(
+  __dirname,
+  useFakeSdk ? "src/sdk/fake/index.tsx" : "src/sdk/chime/index.tsx",
+);
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -20,16 +28,18 @@ export default defineConfig({
     global: {},
   },
   resolve: {
-    alias: needsAmplifyMock
-      ? { "../amplify_outputs.json": amplifyMockPath }
-      : {},
+    alias: {
+      "@meeting-sdk": meetingSdkPath,
+      ...(needsAmplifyMock
+        ? { "../../../amplify_outputs.json": amplifyMockPath }
+        : {}),
+    },
   },
   test: {
     alias: {
-      "../amplify_outputs.json": path.resolve(
-        __dirname,
-        "src/test/amplify-outputs-mock.json",
-      ),
+      // Unit tests always run against the fake SDK.
+      "@meeting-sdk": path.resolve(__dirname, "src/sdk/fake/index.tsx"),
+      "../../../amplify_outputs.json": amplifyMockPath,
     },
     globals: true,
     environment: "jsdom",

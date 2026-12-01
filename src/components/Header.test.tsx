@@ -1,57 +1,35 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Header } from "./Header";
 
-vi.mock("@aws-amplify/ui-react", () => ({
-  Card: ({
-    children,
-    onClick,
-  }: {
-    children: React.ReactNode;
-    onClick?: () => void;
-  }) => <div onClick={onClick}>{children}</div>,
-  View: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Heading: ({ children }: { children: React.ReactNode }) => (
-    <h5>{children}</h5>
-  ),
-  Text: ({ children }: { children: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  Grid: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Image: ({ alt }: { alt: string }) => <img alt={alt} />,
-  Flex: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  useTheme: () => ({
-    tokens: { space: { small: "0.25rem" }, radii: { large: "8px" } },
-  }),
-}));
-
 describe("Header", () => {
-  it("renders the app name", () => {
+  const originalLocation = window.location;
+
+  afterEach(() => {
+    Object.defineProperty(window, "location", { writable: true, value: originalLocation });
+  });
+
+  it("shows the app name and tagline by default", () => {
     render(<Header />);
     expect(screen.getByText("meet.jpc.io")).toBeInTheDocument();
+    expect(screen.getByText("Zero-auth video conferencing")).toBeInTheDocument();
+    expect(screen.getByRole("banner")).not.toHaveClass("app-header--compact");
   });
 
-  it("renders the tagline", () => {
-    render(<Header />);
-    expect(
-      screen.getByText("Zero-auth video conferencing"),
-    ).toBeInTheDocument();
+  it("drops the tagline and tightens up in compact mode", () => {
+    render(<Header compact />);
+    expect(screen.getByText("meet.jpc.io")).toBeInTheDocument();
+    expect(screen.queryByText("Zero-auth video conferencing")).not.toBeInTheDocument();
+    expect(screen.getByRole("banner")).toHaveClass("app-header--compact");
   });
 
-  it("navigates home on click", () => {
-    const originalLocation = window.location;
+  it("the brand is a labelled button that navigates home", () => {
     Object.defineProperty(window, "location", {
       writable: true,
       value: { ...originalLocation, href: "/some-meeting" },
     });
-
     render(<Header />);
-    fireEvent.click(screen.getByText("meet.jpc.io"));
+    fireEvent.click(screen.getByRole("button", { name: "meet.jpc.io home" }));
     expect(window.location.href).toBe("/");
-
-    Object.defineProperty(window, "location", {
-      writable: true,
-      value: originalLocation,
-    });
   });
 });

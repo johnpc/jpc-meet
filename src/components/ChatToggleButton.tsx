@@ -12,11 +12,17 @@ const ChatToggleButton = () => {
     return null;
   }
 
-  const { unreadCount, toggleChat } = context;
-  const label = unreadCount > 0 ? `Chat (${unreadCount})` : "Chat";
+  const { unreadCount, toggleChat, isChatOpen } = context;
 
   return (
-    <ControlBarButton icon={<Chat />} onClick={toggleChat} label={label} />
+    <ControlBarButton
+      icon={<Chat />}
+      onClick={toggleChat}
+      label="Chat"
+      isSelected={isChatOpen}
+      data-count={unreadCount}
+      data-testid="chat-toggle"
+    />
   );
 };
 

@@ -16,8 +16,7 @@ export const EditNameButton = ({
 }: EditNameButtonProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const label =
-    attendeeName.length > 10 ? attendeeName.slice(0, 10) + "..." : attendeeName;
+  const label = "Change name";
 
   const handleSave = (newName: string) => {
     onNameChange(newName);

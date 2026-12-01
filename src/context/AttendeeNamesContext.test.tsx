@@ -1,163 +1,147 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
+import { MeetingProvider } from "@meeting-sdk";
+import { connectFakeMeeting, fakeStore } from "../test/meeting";
+import { LOCAL_ATTENDEE_ID } from "../sdk/fake/store";
 import {
   AttendeeNamesProvider,
+  NAME_CHANGE_TOPIC,
+  displayNameFor,
   useAttendeeNamesContext,
 } from "./AttendeeNamesContext";
 
-const mockAudioVideo = {
-  realtimeSubscribeToReceiveDataMessage: vi.fn(),
-  realtimeUnsubscribeFromReceiveDataMessage: vi.fn(),
-  realtimeSendDataMessage: vi.fn(),
-};
-
-const mockMeetingManager = {
-  meetingSessionConfiguration: {
-    credentials: { attendeeId: "attendee-123" },
-  },
-};
-
-const mockRoster: Record<string, { name?: string; externalUserId?: string }> = {
-  "attendee-123": { name: "Alice", externalUserId: "Alice#123" },
-  "attendee-456": { name: "Bob", externalUserId: "Bob#456" },
-};
-
-vi.mock("amazon-chime-sdk-component-library-react", () => ({
-  useAudioVideo: () => mockAudioVideo,
-  useMeetingManager: () => mockMeetingManager,
-  useRosterState: () => ({ roster: mockRoster }),
-}));
-
-function wrapper({ children }: { children: ReactNode }) {
-  return <AttendeeNamesProvider>{children}</AttendeeNamesProvider>;
+function wrapper({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <MeetingProvider>
+      <AttendeeNamesProvider>{children}</AttendeeNamesProvider>
+    </MeetingProvider>
+  );
 }
 
-describe("AttendeeNamesContext", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+function nameChange(attendeeId: string, newName: string): string {
+  return JSON.stringify({ attendeeId, newName });
+}
+
+describe("displayNameFor", () => {
+  const roster = {
+    a: { chimeAttendeeId: "a", name: "Ada", externalUserId: "Ada#a" },
+    b: { chimeAttendeeId: "b", externalUserId: "Grace#b" },
+    c: { chimeAttendeeId: "c", externalUserId: "" },
+  };
+
+  it("prefers an override over the roster", () => {
+    expect(displayNameFor("a", { a: "Countess" }, roster)).toBe("Countess");
   });
 
-  it("provides getAttendeeName that returns roster name", () => {
+  it("uses the roster name, then the externalUserId prefix, then Guest", () => {
+    expect(displayNameFor("a", {}, roster)).toBe("Ada");
+    expect(displayNameFor("b", {}, roster)).toBe("Grace");
+    expect(displayNameFor("c", {}, roster)).toBe("Guest");
+    expect(displayNameFor("missing", {}, roster)).toBe("Guest");
+  });
+});
+
+describe("AttendeeNamesProvider", () => {
+  it("resolves names from the live roster", () => {
+    const [bob] = connectFakeMeeting({ localName: "Alice", remotes: [{ name: "Bob" }] });
     const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-    expect(result.current.getAttendeeName("attendee-123")).toBe("Alice");
-    expect(result.current.getAttendeeName("attendee-456")).toBe("Bob");
+    expect(result.current.getAttendeeName(LOCAL_ATTENDEE_ID)).toBe("Alice");
+    expect(result.current.getAttendeeName(bob)).toBe("Bob");
+    expect(result.current.getAttendeeName("nobody")).toBe("Guest");
   });
 
-  it("returns externalUserId prefix for unknown attendees in roster", () => {
+  it("follows roster changes", () => {
+    connectFakeMeeting({ remotes: [] });
     const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-    expect(result.current.getAttendeeName("unknown-id")).toBe("Unknown");
-  });
-
-  it("subscribes to data messages on mount", () => {
-    renderHook(() => useAttendeeNamesContext(), { wrapper });
-    expect(
-      mockAudioVideo.realtimeSubscribeToReceiveDataMessage,
-    ).toHaveBeenCalledWith("attendee-name-change", expect.any(Function));
-  });
-
-  it("unsubscribes on unmount", () => {
-    const { unmount } = renderHook(() => useAttendeeNamesContext(), {
-      wrapper,
+    let grace = "";
+    act(() => {
+      grace = fakeStore.addAttendee("Grace", false);
     });
+    expect(result.current.getAttendeeName(grace)).toBe("Grace");
+  });
+
+  it("broadcastNameChange tells peers and renames the local user immediately", () => {
+    connectFakeMeeting({ localName: "Alice" });
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+
+    act(() => result.current.broadcastNameChange("NewAlice"));
+
+    expect(sendSpy).toHaveBeenCalledWith(NAME_CHANGE_TOPIC, nameChange(LOCAL_ATTENDEE_ID, "NewAlice"));
+    expect(result.current.getAttendeeName(LOCAL_ATTENDEE_ID)).toBe("NewAlice");
+    sendSpy.mockRestore();
+  });
+
+  it("applies a peer's name change on top of the roster", () => {
+    const [bob] = connectFakeMeeting({ remotes: [{ name: "Bob" }] });
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+    act(() => fakeStore.receive(NAME_CHANGE_TOPIC, nameChange(bob, "Robert")));
+    expect(result.current.getAttendeeName(bob)).toBe("Robert");
+  });
+
+  it("ignores malformed name-change messages", () => {
+    const [bob] = connectFakeMeeting({ remotes: [{ name: "Bob" }] });
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+    act(() => fakeStore.receive(NAME_CHANGE_TOPIC, "not json"));
+    expect(result.current.getAttendeeName(bob)).toBe("Bob");
+  });
+
+  it("does not broadcast before the session is connected", () => {
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+    act(() => result.current.broadcastNameChange("Nope"));
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(result.current.getAttendeeName(LOCAL_ATTENDEE_ID)).toBe("Guest");
+    sendSpy.mockRestore();
+  });
+
+  it("still broadcasts while reconnecting, since the local attendee id is known", () => {
+    connectFakeMeeting();
+    fakeStore.setConnection("reconnecting");
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+    act(() => result.current.broadcastNameChange("Still here"));
+    expect(sendSpy).toHaveBeenCalledWith(NAME_CHANGE_TOPIC, nameChange(LOCAL_ATTENDEE_ID, "Still here"));
+    sendSpy.mockRestore();
+  });
+
+  it("does not broadcast when messaging is up but no meeting id is known", () => {
+    // Connected status without a join: messaging is ready but there is no local attendee id.
+    fakeStore.setConnection("connected");
+    const sendSpy = vi.spyOn(fakeStore, "send");
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+    act(() => result.current.broadcastNameChange("Nope"));
+    expect(sendSpy).not.toHaveBeenCalled();
+    sendSpy.mockRestore();
+  });
+
+  it("starts listening for peer renames once the session connects", () => {
+    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
+    let bob = "";
+    act(() => {
+      [bob] = connectFakeMeeting({ remotes: [{ name: "Bob" }] });
+    });
+    act(() => fakeStore.receive(NAME_CHANGE_TOPIC, nameChange(bob, "Robert")));
+    expect(result.current.getAttendeeName(bob)).toBe("Robert");
+  });
+
+  it("stops listening after unmount", () => {
+    const [bob] = connectFakeMeeting({ remotes: [{ name: "Bob" }] });
+    const { unmount } = renderHook(() => useAttendeeNamesContext(), { wrapper });
     unmount();
-    expect(
-      mockAudioVideo.realtimeUnsubscribeFromReceiveDataMessage,
-    ).toHaveBeenCalledWith("attendee-name-change");
+    const probe = vi.fn();
+    // With the provider gone the topic has no subscriber, so a fresh one is first in line.
+    fakeStore.subscribeTopic(NAME_CHANGE_TOPIC, probe);
+    fakeStore.receive(NAME_CHANGE_TOPIC, nameChange(bob, "Robert"));
+    expect(probe).toHaveBeenCalledTimes(1);
   });
 
-  it("broadcastNameChange sends data message and updates local state", () => {
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-
-    act(() => {
-      result.current.broadcastNameChange("NewAlice");
-    });
-
-    expect(mockAudioVideo.realtimeSendDataMessage).toHaveBeenCalledWith(
-      "attendee-name-change",
-      JSON.stringify({ attendeeId: "attendee-123", newName: "NewAlice" }),
-      300000,
-    );
-
-    expect(result.current.getAttendeeName("attendee-123")).toBe("NewAlice");
-  });
-
-  it("handles incoming name change data messages", () => {
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-
-    const callback =
-      mockAudioVideo.realtimeSubscribeToReceiveDataMessage.mock.calls[0][1];
-
-    const payload = JSON.stringify({
-      attendeeId: "attendee-456",
-      newName: "Robert",
-    });
-
-    act(() => {
-      callback({ data: new TextEncoder().encode(payload) });
-    });
-
-    expect(result.current.getAttendeeName("attendee-456")).toBe("Robert");
-  });
-
-  it("ignores malformed data messages", () => {
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-
-    const callback =
-      mockAudioVideo.realtimeSubscribeToReceiveDataMessage.mock.calls[0][1];
-
-    act(() => {
-      callback({ data: new TextEncoder().encode("not json") });
-    });
-
-    expect(result.current.getAttendeeName("attendee-456")).toBe("Bob");
-  });
-
-  it("name overrides take precedence over roster names", () => {
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-
-    act(() => {
-      result.current.broadcastNameChange("OverriddenAlice");
-    });
-
-    expect(result.current.getAttendeeName("attendee-123")).toBe(
-      "OverriddenAlice",
-    );
-  });
-
-  it("getAttendeeName falls back to externalUserId prefix when no name", () => {
-    mockRoster["attendee-789"] = { externalUserId: "Charlie#789" };
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-    expect(result.current.getAttendeeName("attendee-789")).toBe("Charlie");
-    delete mockRoster["attendee-789"];
-  });
-
-  it("getAttendeeName returns Unknown when no roster entry at all", () => {
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-    expect(result.current.getAttendeeName("no-such-id")).toBe("Unknown");
-  });
-
-  it("broadcastNameChange is no-op when attendeeId is empty", () => {
-    mockMeetingManager.meetingSessionConfiguration = {
-      credentials: { attendeeId: "" },
-    };
-    const { result } = renderHook(() => useAttendeeNamesContext(), { wrapper });
-
-    act(() => {
-      result.current.broadcastNameChange("NewName");
-    });
-
-    expect(mockAudioVideo.realtimeSendDataMessage).not.toHaveBeenCalled();
-    mockMeetingManager.meetingSessionConfiguration = {
-      credentials: { attendeeId: "attendee-123" },
-    };
-  });
-
-  it("throws when used outside provider", () => {
-    expect(() => {
-      renderHook(() => useAttendeeNamesContext());
-    }).toThrow(
+  it("throws when used outside the provider", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => renderHook(() => useAttendeeNamesContext())).toThrow(
       "useAttendeeNamesContext must be used within AttendeeNamesProvider",
     );
+    quiet.mockRestore();
   });
 });

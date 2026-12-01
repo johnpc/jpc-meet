@@ -1,122 +1,206 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-
-const mockLeave = vi.fn();
-const mockToggleContentShare = vi.fn();
-const mockHandleRecord = vi.fn();
-const mockHandleDownloadRecording = vi.fn();
-
-let mockAudioVideo: object | null = {};
-
-vi.mock("amazon-chime-sdk-component-library-react", () => ({
-  useAudioVideo: () => mockAudioVideo,
-  useMeetingManager: () => ({ leave: mockLeave }),
-  ControlBar: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="control-bar">{children}</div>
-  ),
-  ControlBarButton: ({
-    label,
-    onClick,
-  }: {
-    label: React.ReactNode;
-    onClick: () => void;
-  }) => (
-    <button onClick={onClick} data-testid={`btn-${typeof label === "string" ? label : "custom"}`}>
-      {typeof label === "string" ? label : "custom"}
-    </button>
-  ),
-  LeaveMeeting: () => <span>leave-icon</span>,
-  AudioInputControl: () => <div data-testid="audio-input" />,
-  VideoInputControl: () => <div data-testid="video-input" />,
-  AudioOutputControl: () => <div data-testid="audio-output" />,
-  useContentShareControls: () => ({
-    toggleContentShare: mockToggleContentShare,
-  }),
-  ScreenShare: () => <span>screen-icon</span>,
-  Record: () => <span>record-icon</span>,
-  Pause: () => <span>pause-icon</span>,
-  Play: () => <span>play-icon</span>,
-  Dots: () => <span>dots-icon</span>,
-}));
-
-vi.mock("@aws-amplify/ui-react", () => ({
-  Loader: () => <span>loader-icon</span>,
-  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-}));
-
-vi.mock("../hooks/useRecording", () => ({
-  useRecording: () => ({
-    recordingLabel: "Record",
-    iconType: "record",
-    clickAction: "toggle",
-    handleRecord: mockHandleRecord,
-    handleDownloadRecording: mockHandleDownloadRecording,
-  }),
-}));
-
-vi.mock("./ChatToggleButton", () => ({
-  default: () => <div data-testid="chat-toggle">Chat</div>,
-}));
-
-vi.mock("./EditNameButton", () => ({
-  EditNameButton: ({ attendeeName }: { attendeeName: string }) => (
-    <div data-testid="edit-name">{attendeeName}</div>
-  ),
-}));
-
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { screen, fireEvent, act, waitFor, within } from "@testing-library/react";
+import { backend } from "@meeting-sdk";
+import { usePanels } from "../features/panels/PanelsContext";
+import { connectFakeMeeting, fakeStore, renderInMeeting } from "../test/meeting";
 import MeetingControlBar from "./MeetingControlBar";
 
+/** Exposes which side panel is open so toggles have an observable effect. */
+function PanelsProbe(): JSX.Element {
+  const { open } = usePanels();
+  return <span data-testid="open-panel">{open}</span>;
+}
+
+interface Rendered {
+  onLeave: ReturnType<typeof vi.fn>;
+  onNameChange: ReturnType<typeof vi.fn>;
+}
+
+function renderBar(attendeeName = "Alice"): Rendered {
+  const onLeave = vi.fn();
+  const onNameChange = vi.fn();
+  renderInMeeting(
+    <>
+      <MeetingControlBar attendeeName={attendeeName} onNameChange={onNameChange} onLeave={onLeave} />
+      <PanelsProbe />
+    </>,
+  );
+  return { onLeave, onNameChange };
+}
+
+/** jsdom has no screen-capture API; opt a test into a "supported" browser. */
+function supportScreenShare(): void {
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getDisplayMedia: vi.fn() },
+  });
+}
+
+/** ControlBarButton puts testid/aria on a wrapper and onClick on the inner button. */
+function shareWrapper(): HTMLElement {
+  return screen.getByTestId("share-button");
+}
+function clickShare(): void {
+  fireEvent.click(within(shareWrapper()).getByRole("button"));
+}
+
 describe("MeetingControlBar", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockAudioVideo = {};
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
   });
 
-  it("renders nothing when audioVideo is null", () => {
-    mockAudioVideo = null;
-    const { container } = render(<MeetingControlBar />);
-    expect(container.innerHTML).toBe("");
+  it("offers the core call controls", () => {
+    connectFakeMeeting();
+    renderBar();
+    expect(document.querySelector(".control-bar-wrapper")).toBeInTheDocument();
+    for (const name of [/Leave/, /Mute/, /Video/, /Chat/, /People/, /More/]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(shareWrapper()).toBeInTheDocument();
   });
 
-  it("renders control bar when audioVideo is available", () => {
-    render(<MeetingControlBar />);
-    expect(screen.getByTestId("control-bar")).toBeInTheDocument();
+  it("Leave hands off to the session owner", () => {
+    connectFakeMeeting();
+    const { onLeave } = renderBar();
+    fireEvent.click(screen.getByRole("button", { name: /Leave/ }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it("calls leave on Leave button click", () => {
-    render(<MeetingControlBar />);
-    fireEvent.click(screen.getByTestId("btn-Leave"));
-    expect(mockLeave).toHaveBeenCalled();
+  it("the mute control drives the local microphone", () => {
+    connectFakeMeeting();
+    renderBar();
+    fireEvent.click(screen.getByRole("button", { name: /^Mute/ }));
+    expect(fakeStore.getSnapshot().localMuted).toBe(true);
+    expect(screen.getByRole("button", { name: /Unmute/ })).toBeInTheDocument();
   });
 
-  it("calls toggleContentShare on Share button click", () => {
-    render(<MeetingControlBar />);
-    fireEvent.click(screen.getByTestId("btn-Share"));
-    expect(mockToggleContentShare).toHaveBeenCalled();
+  describe("screen share", () => {
+    it("explains that sharing is unavailable in a browser without screen capture", () => {
+      connectFakeMeeting();
+      renderBar();
+      expect(shareWrapper()).toHaveTextContent("Share unavailable");
+      expect(shareWrapper()).toHaveAttribute("aria-disabled", "true");
+      clickShare();
+      expect(screen.getByRole("alert")).toHaveTextContent("This browser can't share its screen");
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("starts and stops a local share, mirroring the label and pressed state", async () => {
+      supportScreenShare();
+      connectFakeMeeting();
+      renderBar();
+      expect(shareWrapper()).toHaveTextContent("Share screen");
+      expect(shareWrapper()).toHaveAttribute("aria-pressed", "false");
+
+      // Chime renders the label twice (button + caption), so match on the wrapper's text.
+      clickShare();
+      expect(shareWrapper()).toHaveTextContent("Starting…");
+      await waitFor(() => expect(shareWrapper()).toHaveTextContent("Stop sharing"));
+      expect(shareWrapper()).toHaveAttribute("aria-pressed", "true");
+
+      clickShare();
+      await waitFor(() => expect(shareWrapper()).toHaveTextContent("Share screen"));
+      expect(shareWrapper()).toHaveAttribute("aria-pressed", "false");
+    });
+
+    it("shows a notice when the user cancels or is denied the picker", async () => {
+      supportScreenShare();
+      connectFakeMeeting();
+      fakeStore.setDenyShare(true);
+      renderBar();
+      clickShare();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Screen share was cancelled or blocked");
+      expect(shareWrapper()).toHaveTextContent("Share screen");
+    });
   });
 
-  it("renders ChatToggleButton", () => {
-    render(<MeetingControlBar />);
-    expect(screen.getByTestId("chat-toggle")).toBeInTheDocument();
+  describe("side panels", () => {
+    it("People announces the head count and toggles the people panel", () => {
+      connectFakeMeeting({ remotes: [{ name: "Ada" }, { name: "Grace", video: false }] });
+      renderBar();
+      // The head count is a badge driven by data-count on the control's wrapper.
+      const button = screen.getByRole("button", { name: /People/ });
+      expect(button.closest("[data-count]")).toHaveAttribute("data-count", "3");
+      fireEvent.click(button);
+      expect(screen.getByTestId("open-panel")).toHaveTextContent("people");
+      fireEvent.click(button);
+      expect(screen.getByTestId("open-panel")).toHaveTextContent("none");
+    });
+
+    it("Chat toggles the chat panel and replaces People when both are requested", () => {
+      connectFakeMeeting();
+      renderBar();
+      fireEvent.click(screen.getByRole("button", { name: /People/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Chat/ }));
+      expect(screen.getByTestId("open-panel")).toHaveTextContent("chat");
+    });
   });
 
-  it("shows more controls panel on More button click", () => {
-    render(<MeetingControlBar attendeeName="Alice" onNameChange={vi.fn()} />);
-    fireEvent.click(screen.getByTestId("btn-More"));
-    expect(screen.getByTestId("audio-output")).toBeInTheDocument();
-    expect(screen.getByTestId("edit-name")).toBeInTheDocument();
-  });
+  describe("More menu", () => {
+    it("opens with recording, speaker and edit-name controls and closes on backdrop click", () => {
+      connectFakeMeeting();
+      renderBar("Alice");
+      expect(screen.queryByTestId("more-menu")).not.toBeInTheDocument();
 
-  it("calls handleRecord from more panel", () => {
-    render(<MeetingControlBar />);
-    fireEvent.click(screen.getByTestId("btn-More"));
-    fireEvent.click(screen.getByTestId("btn-custom"));
-    expect(mockHandleRecord).toHaveBeenCalled();
-  });
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      const menu = screen.getByTestId("more-menu");
+      expect(screen.getByRole("button", { name: /Record/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Speaker/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Change name/ })).toBeInTheDocument();
 
-  it("renders audio and video controls", () => {
-    render(<MeetingControlBar />);
-    expect(screen.getByTestId("audio-input")).toBeInTheDocument();
-    expect(screen.getByTestId("video-input")).toBeInTheDocument();
+      // Clicking inside the panel keeps it open; clicking the backdrop closes it.
+      fireEvent.click(screen.getByRole("button", { name: /Speaker/ }));
+      expect(screen.getByTestId("more-menu")).toBeInTheDocument();
+      expect(fakeStore.getSnapshot().audioOn).toBe(false);
+      fireEvent.click(menu);
+      expect(screen.queryByTestId("more-menu")).not.toBeInTheDocument();
+    });
+
+    it("the More button itself toggles the menu closed", () => {
+      connectFakeMeeting();
+      renderBar();
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      expect(screen.getByTestId("more-menu")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      expect(screen.queryByTestId("more-menu")).not.toBeInTheDocument();
+    });
+
+    it("lets the user rename themselves", () => {
+      connectFakeMeeting();
+      const { onNameChange } = renderBar("Alice");
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Change name/ }));
+      const input = screen.getByLabelText("Display Name");
+      fireEvent.change(input, { target: { value: "Alicia" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(onNameChange).toHaveBeenCalledWith("Alicia");
+    });
+
+    it("Record starts a recording, closes the menu and then offers to stop", async () => {
+      connectFakeMeeting();
+      renderBar();
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Record/ }));
+      expect(screen.queryByTestId("more-menu")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      expect(screen.getByRole("button", { name: /Starting…/ })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: /Stop recording/ })).toBeInTheDocument();
+    });
+
+    it("surfaces a recording failure inside the menu", async () => {
+      connectFakeMeeting();
+      vi.spyOn(backend, "startRecording").mockRejectedValue(new Error("Recorder offline"));
+      renderBar();
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /^Record/ }));
+      });
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Recorder offline");
+      expect(screen.getByRole("button", { name: /^Record/ })).toBeInTheDocument();
+    });
   });
 });
