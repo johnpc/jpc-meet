@@ -86,7 +86,11 @@ export function Tile({
       )}
       <div className="tile-nameplate">
         <span className="tile-name">{tile.name}</span>
-        {tile.kind === "local" && <span className="tile-you">(You)</span>}
+        {tile.kind === "local" && (
+          <span className="tile-you">
+            <span className="tile-you-paren">(</span>You<span className="tile-you-paren">)</span>
+          </span>
+        )}
         {tile.kind !== "content" && tile.isSharing && (
           <span className="tile-badge">Presenting</span>
         )}

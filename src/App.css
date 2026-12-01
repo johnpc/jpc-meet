@@ -483,9 +483,16 @@ body,
 }
 
 /* Narrow tiles: badges become dots, "(You)" goes, the name keeps its room. */
+/* Very narrow tiles: your own tile just says "You"; it must never lose its identity. */
 @container (max-width: 180px) {
-  .tile-nameplate .tile-you {
+  .tile--local .tile-nameplate .tile-name,
+  .tile--local .tile-nameplate .tile-you-paren {
     display: none;
+  }
+
+  .tile--local .tile-nameplate .tile-you {
+    opacity: 1;
+    font-weight: 600;
   }
 }
 
@@ -742,6 +749,24 @@ body,
   margin: 0 0 4px;
   font-size: 14px;
   color: #333;
+}
+
+/* Chat: the "add reaction" affordance must read as a button and be tappable. */
+.reaction-add {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 1rem;
+  line-height: 1;
+  border: 1px dashed #9aa4b2 !important;
+  border-radius: 12px;
+  color: #475569;
+  cursor: pointer;
+}
+
+.reaction-add:hover {
+  background: #eef2f7;
+  border-style: solid !important;
 }
 
 .attendee-list {

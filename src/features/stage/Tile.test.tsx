@@ -43,7 +43,7 @@ describe("Tile", () => {
 
   it("shows '(You)' on your own tile and a Presenting badge on a presenter", () => {
     renderTile({ tile: { ...me, isSharing: true, paused: false }, index: 0 });
-    expect(screen.getByText("(You)")).toBeInTheDocument();
+    expect(document.querySelector(".tile-you")).toHaveTextContent("(You)");
     expect(screen.getByText("Presenting")).toBeInTheDocument();
   });
 
@@ -51,7 +51,7 @@ describe("Tile", () => {
     renderTile({ tile: screenTile, index: 2 });
     expect(screen.getByText("Ada's screen")).toBeInTheDocument();
     expect(screen.queryByText("Presenting")).not.toBeInTheDocument();
-    expect(screen.queryByText("(You)")).not.toBeInTheDocument();
+    expect(document.querySelector(".tile-you")).toBeNull();
   });
 
   it("shows a persistent Pinned chip only for an explicit user pin", () => {
