@@ -451,6 +451,69 @@ body,
   pointer-events: none;
 }
 
+.tile-nameplate--interactive {
+  pointer-events: auto;
+  padding: 0;
+  background: none;
+}
+
+.tile-rename {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tile-rename:hover,
+.tile-rename:focus-visible {
+  background: rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.rename-pencil {
+  opacity: 0.7;
+  font-size: 11px;
+}
+
+.tile-rename:hover .rename-pencil,
+.tile-rename:focus-visible .rename-pencil {
+  opacity: 1;
+}
+
+.rename-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-bottom: 1px dashed #8a94a6;
+  background: none;
+  padding: 0 2px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rename-link:hover {
+  border-bottom-style: solid;
+  color: var(--accent);
+}
+
+.invite-you {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #333;
+}
+
 .tile-name {
   flex: 1 1 auto;
   min-width: 4ch;
@@ -502,6 +565,15 @@ body,
     padding: 2px 6px;
     left: 6px;
     bottom: 6px;
+  }
+
+  .tile .tile-nameplate--interactive {
+    padding: 0;
+  }
+
+  .tile .tile-rename {
+    font-size: 10px;
+    padding: 2px 6px;
   }
 }
 
@@ -972,6 +1044,7 @@ body,
 
 .edit-name-modal {
   background: white;
+  color: #111;
   border-radius: 12px;
   padding: 24px;
   width: 90%;

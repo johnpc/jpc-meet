@@ -37,6 +37,7 @@ Read this before changing anything. It is written for coding agents and humans a
 | Screen share | `src/features/share/` | Derived share status + user-facing notices (denied/unsupported). |
 | Recording | `src/features/recording/` | idle → starting → recording → stopping → ready. |
 | Panels | `src/features/panels/` | Which side panel is open; unread chat counter. |
+| Rename | `src/features/rename/` | `RenameProvider` + `RenameTrigger`: any place that shows your name opens the rename dialog. |
 | Chat / names | `src/hooks/useChat.ts`, `src/context/*` | Data-channel messaging over the SDK. |
 | E2E | `e2e/features/*.feature`, `e2e/steps/*.ts` | Gherkin via playwright-bdd; `fake` fixture drives the meeting. |
 

@@ -4,6 +4,7 @@ import { useLayoutContext } from "../layout/LayoutContext";
 import type { StageTile } from "./stageTiles";
 import { TileMedia } from "./TileMedia";
 import { TileToolbar } from "./TileToolbar";
+import { RenameTrigger } from "../rename/RenameTrigger";
 import type { DragHandlers } from "./useDragReorder";
 
 interface TileProps {
@@ -84,12 +85,19 @@ export function Tile({
           <span>Paused</span>
         </div>
       )}
-      <div className="tile-nameplate">
-        <span className="tile-name">{tile.name}</span>
-        {tile.kind === "local" && (
-          <span className="tile-you">
-            <span className="tile-you-paren">(</span>You<span className="tile-you-paren">)</span>
-          </span>
+      <div
+        className={`tile-nameplate ${tile.kind === "local" ? "tile-nameplate--interactive" : ""}`}
+      >
+        {tile.kind === "local" ? (
+          <RenameTrigger className="tile-rename">
+            <span className="tile-name">{tile.name}</span>
+            <span className="tile-you">
+              <span className="tile-you-paren">(</span>You
+              <span className="tile-you-paren">)</span>
+            </span>
+          </RenameTrigger>
+        ) : (
+          <span className="tile-name">{tile.name}</span>
         )}
         {tile.kind !== "content" && tile.isSharing && (
           <span className="tile-badge">Presenting</span>
