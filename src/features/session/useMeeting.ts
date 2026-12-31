@@ -40,6 +40,21 @@ export function sanitizeName(name: string): string {
   return name.replace(/#/g, "");
 }
 
+export const MAX_NAME_LENGTH = 40;
+
+/**
+ * Display name to join with. `?name=` lets a client pick it up front (a TV or a
+ * printer bot joining via a link); otherwise a random "Adjective Animal".
+ */
+export function initialAttendeeName(
+  search = window.location.search,
+  fallback: () => string = generateAttendeeName,
+): string {
+  const requested = new URLSearchParams(search).get("name") ?? "";
+  const clean = sanitizeName(requested).trim().slice(0, MAX_NAME_LENGTH).trim();
+  return clean.length ? clean : fallback();
+}
+
 /** Keeps any query string (e.g. the demo `?fake=` scenario) so reloads behave the same. */
 export function meetingPath(
   meetingId: string | null,
@@ -52,7 +67,7 @@ export function useMeeting(): UseMeetingResult {
   const [session, dispatch] = useReducer(sessionReducer, initialSessionState);
   const connection = useConnectionStatus();
   const { join, leave } = useMeetingSession();
-  const nameRef = useRef(generateAttendeeName());
+  const nameRef = useRef(initialAttendeeName());
   const [attendeeName, setNameState] = useState(nameRef.current);
 
   const setAttendeeName = useCallback((name: string) => {
