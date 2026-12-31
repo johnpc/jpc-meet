@@ -624,6 +624,22 @@ body,
   box-shadow: inset 0 0 0 2px rgba(138, 180, 255, 0.6);
 }
 
+/* Speaking ring: drawn as an overlay so it sits above the video, rounded like the tile. */
+.tile--speaking::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 4px solid #3fb950;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.tile--speaking .tile-nameplate:not(.tile-nameplate--interactive),
+.tile--speaking .tile-rename {
+  background: rgba(31, 111, 59, 0.8);
+}
+
 .tile-video,
 .tile video,
 .tile .ch-video {

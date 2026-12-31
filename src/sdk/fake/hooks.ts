@@ -11,6 +11,8 @@ import type {
   MeetingSessionApi,
   RemoteVideoTiles,
   Roster,
+  SpeakingApi,
+  SpeakingLevel,
   TranscriptionApi,
   TranscriptionEvent,
 } from "../contract";
@@ -162,6 +164,16 @@ export function useTranscription(): TranscriptionApi {
   const subscribe = useCallback(
     (handler: (event: TranscriptionEvent) => void) =>
       store.subscribeTranscription(handler),
+    [store],
+  );
+  return useMemo(() => ({ subscribe }), [subscribe]);
+}
+
+export function useSpeaking(): SpeakingApi {
+  const { store } = useFakeContext();
+  const subscribe = useCallback(
+    (attendeeId: string, handler: (level: SpeakingLevel) => void) =>
+      store.subscribeSpeaking(attendeeId, handler),
     [store],
   );
   return useMemo(() => ({ subscribe }), [subscribe]);

@@ -12,6 +12,7 @@ import {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useSpeaking,
   useTranscription,
 } from "./hooks";
 import { LOCAL_ATTENDEE_ID } from "./store";
@@ -260,6 +261,30 @@ describe("useTranscription", () => {
 
   it("keeps a stable api object across renders", () => {
     const { result, rerender } = renderHook(() => useTranscription(), { wrapper });
+    const first = result.current;
+    act(() => rerender());
+    expect(result.current).toBe(first);
+  });
+});
+
+describe("useSpeaking", () => {
+  it("delivers raw microphone activity per attendee until unsubscribed", () => {
+    connected();
+    const ada = fakeStore.addAttendee("Ada", false);
+    const { result } = renderHook(() => useSpeaking(), { wrapper });
+    const handler = vi.fn();
+    const unsubscribe = result.current.subscribe(ada, handler);
+    fakeStore.setSpeaking(ada, true);
+    fakeStore.setSpeaking(ada, false);
+    fakeStore.setSpeaking(LOCAL_ATTENDEE_ID, true);
+    expect(handler.mock.calls.map((c) => c[0])).toEqual(["speaking", "quiet"]);
+    unsubscribe();
+    fakeStore.setSpeaking(ada, true);
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a stable api object across renders", () => {
+    const { result, rerender } = renderHook(() => useSpeaking(), { wrapper });
     const first = result.current;
     act(() => rerender());
     expect(result.current).toBe(first);

@@ -16,6 +16,7 @@ import { LayoutProvider } from "../features/layout/LayoutContext";
 import { PanelsProvider } from "../features/panels/PanelsContext";
 import { RenameProvider } from "../features/rename/RenameContext";
 import { NotesProvider } from "../features/notes/NotesProvider";
+import { SpeakingProvider } from "../features/speaking/SpeakingContext";
 
 /**
  * Unit-test helpers for the fake meeting SDK (vitest aliases `@meeting-sdk`
@@ -64,9 +65,11 @@ export function MeetingProviders({
             <PanelsProvider>
               <ChatProvider senderName={senderName}>
                 <LayoutProvider>
-                  <NotesProvider meetingName="fake-meeting-test">
-                    {children}
-                  </NotesProvider>
+                  <SpeakingProvider>
+                    <NotesProvider meetingName="fake-meeting-test">
+                      {children}
+                    </NotesProvider>
+                  </SpeakingProvider>
                 </LayoutProvider>
               </ChatProvider>
             </PanelsProvider>

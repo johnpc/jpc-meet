@@ -24,6 +24,7 @@ import {
 } from "./media";
 import { useMeetingSession } from "./session";
 import { useConnectionStatus } from "./status";
+import { useSpeaking } from "./speaking";
 import { useTranscription } from "./transcription";
 
 export function MeetingProvider({
@@ -59,6 +60,7 @@ export {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useSpeaking,
   useTranscription,
 };
 
@@ -77,6 +79,7 @@ export const sdk: MeetingSdk = {
   useContentShare,
   useDataMessaging,
   useTranscription,
+  useSpeaking,
   backend,
   LocalVideo,
   RemoteVideo,

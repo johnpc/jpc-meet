@@ -17,7 +17,10 @@ describe("createFakeControls", () => {
     const controls = createFakeControls(store, "pair");
 
     const ada = controls.addAttendee("Ada", false);
-    expect(store.getSnapshot().attendees[0]).toMatchObject({ id: ada, name: "Ada" });
+    expect(store.getSnapshot().attendees[0]).toMatchObject({
+      id: ada,
+      name: "Ada",
+    });
     expect(store.getSnapshot().tiles).toHaveLength(0);
 
     controls.setAttendeeVideo(ada, true);
@@ -53,6 +56,17 @@ describe("createFakeControls", () => {
     controls.endMeeting();
     expect(store.getSnapshot().connection).toBe("ended");
   });
+
+  it("forwards microphone activity", () => {
+    const store = new FakeMeetingStore();
+    const controls = createFakeControls(store, "pair");
+    const ada = controls.addAttendee("Ada", false);
+    const handler = vi.fn();
+    store.subscribeSpeaking(ada, handler);
+    controls.setSpeaking(ada, true);
+    controls.setSpeaking(ada, false);
+    expect(handler.mock.calls.map((c) => c[0])).toEqual(["speaking", "quiet"]);
+  });
 });
 
 describe("createFakeControls — transcription", () => {
@@ -68,7 +82,11 @@ describe("createFakeControls — transcription", () => {
 
     expect(controls.speak("attendee-1", "hello there", 250)).toBe("result-1");
     expect(handler).toHaveBeenCalledTimes(3);
-    expect(handler.mock.calls[2][0].segment).toMatchObject({ text: "hello there", isPartial: false, startMs: 250 });
+    expect(handler.mock.calls[2][0].segment).toMatchObject({
+      text: "hello there",
+      isPartial: false,
+      startMs: 250,
+    });
     expect(controls.speak("attendee-1", "again")).toBe("result-2");
     expect(handler.mock.calls[4][0].segment).toMatchObject({ startMs: 0 });
   });

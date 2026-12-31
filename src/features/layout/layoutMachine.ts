@@ -6,19 +6,26 @@
  * tile-size preference and the filmstrip split. Content share auto-spotlights
  * and restores the previous layout when it ends, unless the user pinned
  * something themselves in the meantime.
+ *
+ * Spotlight priority: a user pin ("user") beats a screen share ("content"),
+ * which beats the automatic pick ("auto"). An automatic spotlight follows the
+ * active speaker (SPEAKER_CHANGED, fed by src/features/speaking) and falls
+ * back to the first tile until anyone has spoken.
  */
 export const CONTENT_KEY = "content";
 export const LOCAL_KEY = "local";
 
 export type LayoutMode = "grid" | "spotlight";
 export type TileSize = "fit" | "small" | "medium" | "large";
-export type SpotlightSource = "user" | "content";
+export type SpotlightSource = "user" | "content" | "auto";
 
 export interface LayoutState {
   mode: LayoutMode;
   order: string[];
   spotlightKey: string | null;
   spotlightSource: SpotlightSource | null;
+  /** Tile of the current active speaker (null until someone talks). */
+  speakerKey: string | null;
   /** Mode to restore when an automatic spotlight ends. */
   resumeMode: LayoutMode | null;
   tileSize: TileSize;
@@ -31,6 +38,7 @@ export type LayoutEvent =
   | { type: "PIN"; key: string }
   | { type: "UNPIN" }
   | { type: "SET_MODE"; mode: LayoutMode }
+  | { type: "SPEAKER_CHANGED"; key: string | null }
   | { type: "MOVE"; key: string; direction: -1 | 1 }
   | { type: "REORDER"; from: string; to: string }
   | { type: "SET_TILE_SIZE"; size: TileSize }
@@ -45,6 +53,7 @@ export const initialLayoutState: LayoutState = {
   order: [],
   spotlightKey: null,
   spotlightSource: null,
+  speakerKey: null,
   resumeMode: null,
   tileSize: "fit",
   filmstripRatio: DEFAULT_FILMSTRIP_RATIO,
@@ -60,13 +69,37 @@ function syncOrder(order: string[], keys: string[]): string[] {
   return [...kept, ...added];
 }
 
+/** What an automatic spotlight shows: the active speaker if present, else the first tile. */
+function autoKey(state: LayoutState): string | null {
+  if (state.speakerKey && state.order.includes(state.speakerKey))
+    return state.speakerKey;
+  return state.order[0] ?? null;
+}
+
+function spotlightAuto(state: LayoutState): LayoutState {
+  return {
+    ...state,
+    mode: "spotlight",
+    spotlightKey: autoKey(state),
+    spotlightSource: "auto",
+  };
+}
+
+function speakerChanged(state: LayoutState, key: string | null): LayoutState {
+  const next = { ...state, speakerKey: key };
+  const follows = next.mode === "spotlight" && next.spotlightSource === "auto";
+  if (!follows || !key || !next.order.includes(key)) return next;
+  return { ...next, spotlightKey: key };
+}
+
 function spotlightContent(state: LayoutState): LayoutState {
   return {
     ...state,
     mode: "spotlight",
     spotlightKey: CONTENT_KEY,
     spotlightSource: "content",
-    resumeMode: state.resumeMode ?? (state.mode === "spotlight" ? "grid" : state.mode),
+    resumeMode:
+      state.resumeMode ?? (state.mode === "spotlight" ? "grid" : state.mode),
   };
 }
 
@@ -93,7 +126,7 @@ function tilesChanged(state: LayoutState, keys: string[]): LayoutState {
     next = spotlightContent({ ...next, mode: state.mode });
   }
   if (next.mode === "spotlight" && !next.spotlightKey) {
-    next = order.length ? { ...next, spotlightKey: order[0], spotlightSource: "user" } : { ...next, mode: "grid" };
+    next = order.length ? spotlightAuto(next) : { ...next, mode: "grid" };
   }
   return next;
 }
@@ -118,7 +151,26 @@ function reorder(order: string[], from: string, to: string): string[] {
   return next;
 }
 
-export function layoutReducer(state: LayoutState, event: LayoutEvent): LayoutState {
+function setMode(state: LayoutState, mode: LayoutMode): LayoutState {
+  if (mode === state.mode) return state;
+  if (mode === "grid") {
+    return {
+      ...state,
+      mode: "grid",
+      spotlightKey: null,
+      spotlightSource: null,
+      resumeMode: null,
+    };
+  }
+  return state.order.length
+    ? spotlightAuto({ ...state, resumeMode: "grid" })
+    : state;
+}
+
+export function layoutReducer(
+  state: LayoutState,
+  event: LayoutEvent,
+): LayoutState {
   switch (event.type) {
     case "TILES_CHANGED":
       return tilesChanged(state, event.keys);
@@ -133,18 +185,17 @@ export function layoutReducer(state: LayoutState, event: LayoutEvent): LayoutSta
       };
     case "UNPIN":
       // Unpinning a person while someone shares hands the stage to the share.
-      if (state.order.includes(CONTENT_KEY) && state.spotlightKey !== CONTENT_KEY) {
+      if (
+        state.order.includes(CONTENT_KEY) &&
+        state.spotlightKey !== CONTENT_KEY
+      ) {
         return spotlightContent(state);
       }
       return unspotlight(state);
     case "SET_MODE":
-      if (event.mode === state.mode) return state;
-      if (event.mode === "grid") {
-        return { ...state, mode: "grid", spotlightKey: null, spotlightSource: null, resumeMode: null };
-      }
-      return state.order.length
-        ? { ...state, mode: "spotlight", spotlightKey: state.order[0], spotlightSource: "user", resumeMode: "grid" }
-        : state;
+      return setMode(state, event.mode);
+    case "SPEAKER_CHANGED":
+      return speakerChanged(state, event.key);
     case "MOVE":
       return { ...state, order: move(state.order, event.key, event.direction) };
     case "REORDER":
@@ -166,13 +217,21 @@ export function pickPrefs(state: LayoutState): LayoutPrefs {
   return { tileSize: state.tileSize, filmstripRatio: state.filmstripRatio };
 }
 
-export function applyPrefs(state: LayoutState, prefs: Partial<LayoutPrefs> | null): LayoutState {
+export function applyPrefs(
+  state: LayoutState,
+  prefs: Partial<LayoutPrefs> | null,
+): LayoutState {
   if (!prefs) return state;
   const sizes: TileSize[] = ["fit", "small", "medium", "large"];
   return {
     ...state,
-    tileSize: prefs.tileSize && sizes.includes(prefs.tileSize) ? prefs.tileSize : state.tileSize,
+    tileSize:
+      prefs.tileSize && sizes.includes(prefs.tileSize)
+        ? prefs.tileSize
+        : state.tileSize,
     filmstripRatio:
-      typeof prefs.filmstripRatio === "number" ? clampRatio(prefs.filmstripRatio) : state.filmstripRatio,
+      typeof prefs.filmstripRatio === "number"
+        ? clampRatio(prefs.filmstripRatio)
+        : state.filmstripRatio,
   };
 }
