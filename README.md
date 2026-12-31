@@ -13,7 +13,8 @@ Dead-simple, zero-auth video conferencing. Live at [https://meet.jpc.io](https:/
 - Rename yourself mid-call by clicking your name on your tile or in the People panel; the
   change propagates to everyone live. Clients can also pick their name up front with
   `?name=` (e.g. `https://meet.jpc.io/<pin>?name=3D%20Printer`) so a TV or a bot joins as itself
-  instead of a random "Adjective Animal".
+  instead of a random "Adjective Animal". Add `?muted=1` (or `true`; alias `join_muted=1`) to
+  join with the microphone off, for people already in a room whose TV has the mic, or a bot.
 - **Live captions and AI notes.** Flip "Live captions & transcript" in the Notes panel and
   everyone sees captions (Amazon Transcribe via Chime) plus a running transcript; a red
   "Live transcription on" badge tells the room. "Generate notes" asks Claude on Amazon Bedrock

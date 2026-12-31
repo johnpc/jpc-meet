@@ -38,9 +38,15 @@ export interface AttendeeStatus {
   sharingContent: boolean;
 }
 
+/** Per-join choices that are not part of the backend fields. */
+export interface JoinOptions {
+  /** Start with the microphone muted (e.g. `?muted=1` for a room already on a TV mic). */
+  muted?: boolean;
+}
+
 export interface MeetingSessionApi {
   /** Connect media for a meeting described by `fields`. Resolves once joined. */
-  join: (fields: MeetingFields) => Promise<void>;
+  join: (fields: MeetingFields, options?: JoinOptions) => Promise<void>;
   leave: () => Promise<void>;
   /** Backend meeting id (used for recording), null until joined. */
   meetingId: string | null;
@@ -108,7 +114,11 @@ export interface MeetingBackend {
   startTranscription: (meetingId: string) => Promise<void>;
   stopTranscription: (meetingId: string) => Promise<void>;
   /** Summarize a "Speaker: text" transcript; returns Markdown notes. */
-  generateNotes: (meetingId: string, meetingName: string, transcript: string) => Promise<string>;
+  generateNotes: (
+    meetingId: string,
+    meetingName: string,
+    transcript: string,
+  ) => Promise<string>;
   /** Previously generated notes for this meeting, or null. */
   getNotes: (meetingId: string) => Promise<string | null>;
   getMeetingMetadata: (

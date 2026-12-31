@@ -181,7 +181,11 @@ describe("FakeMeetingStore", () => {
           externalUserId: "Me#local",
           name: "Me",
         },
-        [ada]: { chimeAttendeeId: ada, externalUserId: `Ada#${ada}`, name: "Ada" },
+        [ada]: {
+          chimeAttendeeId: ada,
+          externalUserId: `Ada#${ada}`,
+          name: "Ada",
+        },
       });
       store.setConnection("reconnecting");
       expect(store.roster()[LOCAL_ATTENDEE_ID]).toBeDefined();
@@ -201,6 +205,15 @@ describe("FakeMeetingStore", () => {
       store.toggleLocalVideo();
       expect(store.getSnapshot().localVideoEnabled).toBe(false);
     });
+
+    it("setLocalMuted sets the mute flag explicitly", () => {
+      store.setLocalMuted(true);
+      expect(store.getSnapshot().localMuted).toBe(true);
+      store.setLocalMuted(true);
+      expect(store.getSnapshot().localMuted).toBe(true);
+      store.setLocalMuted(false);
+      expect(store.getSnapshot().localMuted).toBe(false);
+    });
   });
 
   describe("content share", () => {
@@ -214,12 +227,18 @@ describe("FakeMeetingStore", () => {
     it("startRemoteShare marks the presenter and stopRemoteShare clears it", () => {
       const ada = store.addAttendee("Ada");
       store.startRemoteShare(ada);
-      expect(store.getSnapshot().contentShare).toEqual({ tileId: 2, attendeeId: ada, paused: false });
+      expect(store.getSnapshot().contentShare).toEqual({
+        tileId: 2,
+        attendeeId: ada,
+        paused: false,
+      });
       expect(store.getSnapshot().attendees[0].status.sharingContent).toBe(true);
       expect(store.isLocalSharing()).toBe(false);
       store.stopRemoteShare();
       expect(store.getSnapshot().contentShare).toBeNull();
-      expect(store.getSnapshot().attendees[0].status.sharingContent).toBe(false);
+      expect(store.getSnapshot().attendees[0].status.sharingContent).toBe(
+        false,
+      );
     });
 
     it("stopRemoteShare is a safe no-op when nobody is sharing", () => {
@@ -349,7 +368,14 @@ describe("FakeMeetingStore", () => {
       expect(handler.mock.calls.map((c) => c[0])).toEqual([
         {
           kind: "segment",
-          segment: { resultId: "result-1", attendeeId: "attendee-1", startMs: 1000, text: "one two", isPartial: true, endMs: 1800 },
+          segment: {
+            resultId: "result-1",
+            attendeeId: "attendee-1",
+            startMs: 1000,
+            text: "one two",
+            isPartial: true,
+            endMs: 1800,
+          },
         },
         {
           kind: "segment",
@@ -369,9 +395,16 @@ describe("FakeMeetingStore", () => {
       const handler = vi.fn();
       store.subscribeTranscription(handler);
       expect(store.speak("attendee-1", "hi")).toBe("result-1");
-      expect(handler.mock.calls[0][0].segment).toMatchObject({ text: "hi", isPartial: true, startMs: 0 });
+      expect(handler.mock.calls[0][0].segment).toMatchObject({
+        text: "hi",
+        isPartial: true,
+        startMs: 0,
+      });
       expect(store.speak("attendee-2", "a b c")).toBe("result-2");
-      expect(handler.mock.calls[2][0].segment).toMatchObject({ text: "a b", isPartial: true });
+      expect(handler.mock.calls[2][0].segment).toMatchObject({
+        text: "a b",
+        isPartial: true,
+      });
     });
 
     it("unsubscribing stops delivery and reset clears every handler and the result counter", () => {
