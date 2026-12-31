@@ -23,3 +23,24 @@ Feature: Landing page
     Given I am on the landing page with the "joinfail" scenario
     When I click "Start Meeting"
     Then I should see the error "could not be found"
+
+  @touch-only
+  Scenario: Scanning the QR code on the TV joins that meeting
+    Given I am on the landing page
+    When I click "Scan QR code"
+    Then I should see the QR scanner
+    When the camera sees the TV's QR code
+    Then I am in the meeting
+    And the URL path is "/tv-room-42"
+
+  @touch-only
+  Scenario: The scanner can be dismissed
+    Given I am on the landing page with the "joinfail" scenario
+    When I click "Scan QR code"
+    And I click "Cancel"
+    Then I should not see the QR scanner
+
+  @desktop-only
+  Scenario: Desktop browsers type the PIN instead of scanning
+    Given I am on the landing page
+    Then I should not see a "Scan QR code" button

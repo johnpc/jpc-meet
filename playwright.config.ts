@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { defineBddConfig } from "playwright-bdd";
+import { ensureQrCameraClip } from "./e2e/fixtures/qr-camera";
 
 /**
  * End-to-end tests run against the deterministic in-browser fake backend
@@ -13,13 +14,31 @@ import { defineBddConfig } from "playwright-bdd";
  */
 const features = "e2e/features/**/*.feature";
 const steps = "e2e/steps/**/*.ts";
-const desktopDir = defineBddConfig({ features, steps, outputDir: ".features-gen/desktop" });
+const desktopDir = defineBddConfig({
+  features,
+  steps,
+  outputDir: ".features-gen/desktop",
+  tags: "not @touch-only",
+});
 const touchDir = defineBddConfig({
   features,
   steps,
   outputDir: ".features-gen/touch",
   tags: "not @desktop-only",
 });
+
+// Phones and tablets get a fake rear camera that shows a TV invite QR code,
+// so "scan to join" is exercised end to end (camera → decode → join).
+const fakeCamera = {
+  permissions: ["camera"],
+  launchOptions: {
+    args: [
+      "--use-fake-ui-for-media-stream",
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-video-capture=${ensureQrCameraClip()}`,
+    ],
+  },
+};
 
 const port = Number(process.env.E2E_PORT ?? 5174);
 const record = process.env.E2E_VIDEO === "1";
@@ -44,10 +63,25 @@ export default defineConfig({
     {
       name: "desktop",
       testDir: desktopDir,
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+      },
     },
-    { name: "tablet", testDir: touchDir, use: { ...devices["iPad (gen 7)"], browserName: "chromium" } },
-    { name: "phone", testDir: touchDir, use: { ...devices["Pixel 7"], browserName: "chromium" } },
+    {
+      name: "tablet",
+      testDir: touchDir,
+      use: {
+        ...devices["iPad (gen 7)"],
+        browserName: "chromium",
+        ...fakeCamera,
+      },
+    },
+    {
+      name: "phone",
+      testDir: touchDir,
+      use: { ...devices["Pixel 7"], browserName: "chromium", ...fakeCamera },
+    },
   ],
   webServer: {
     command: `npx vite --port ${port} --strictPort`,

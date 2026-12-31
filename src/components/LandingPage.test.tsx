@@ -2,6 +2,17 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
 
+const scan = vi.hoisted(() => ({ canScan: false }));
+vi.mock("../features/scan", () => ({
+  canScanQr: () => scan.canScan,
+  QrScannerModal: ({ onResult, onCancel }: { onResult: (pin: string) => void; onCancel: () => void }) => (
+    <div role="dialog" aria-label="Scan a meeting QR code">
+      <button onClick={() => onResult("tv-room-42")}>fake-scan</button>
+      <button onClick={onCancel}>Cancel</button>
+    </div>
+  ),
+}));
+
 // Mock @aws-amplify/ui-react with minimal implementations
 vi.mock("@aws-amplify/ui-react", () => ({
   Alert: ({ children }: { children: React.ReactNode }) => (
@@ -208,5 +219,44 @@ describe("LandingPage", () => {
     fireEvent.change(screen.getByPlaceholderText("Enter your name"), { target: { value: "A" } });
     expect(props.onAttendeeNameChange).toHaveBeenCalledWith("A");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+  describe("scan QR code (mobile)", () => {
+    it("is hidden on devices that cannot scan", () => {
+      scan.canScan = false;
+      render(<LandingPage {...defaultProps} />);
+      expect(screen.queryByText("Scan QR code")).not.toBeInTheDocument();
+    });
+
+    it("opens the scanner and joins the scanned meeting", () => {
+      scan.canScan = true;
+      const onJoinMeeting = vi.fn().mockResolvedValue(undefined);
+      render(<LandingPage {...defaultProps} onJoinMeeting={onJoinMeeting} />);
+      fireEvent.click(screen.getByText("Scan QR code"));
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      fireEvent.click(screen.getByText("fake-scan"));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(onJoinMeeting).toHaveBeenCalledWith("tv-room-42", "join");
+      expect(screen.getByPlaceholderText("Enter meeting PIN")).toHaveValue("tv-room-42");
+    });
+
+    it("closes the scanner on cancel without joining", () => {
+      scan.canScan = true;
+      const onJoinMeeting = vi.fn().mockResolvedValue(undefined);
+      render(<LandingPage {...defaultProps} onJoinMeeting={onJoinMeeting} />);
+      fireEvent.click(screen.getByText("Scan QR code"));
+      fireEvent.click(screen.getByText("Cancel"));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(onJoinMeeting).not.toHaveBeenCalled();
+    });
+
+    it("still requires a name after scanning", () => {
+      scan.canScan = true;
+      const onJoinMeeting = vi.fn().mockResolvedValue(undefined);
+      render(<LandingPage {...defaultProps} attendeeName="" onJoinMeeting={onJoinMeeting} />);
+      fireEvent.click(screen.getByText("Scan QR code"));
+      fireEvent.click(screen.getByText("fake-scan"));
+      expect(onJoinMeeting).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("Please enter your name.");
+    });
   });
 });
