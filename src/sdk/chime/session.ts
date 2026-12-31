@@ -4,7 +4,11 @@ import {
   useMeetingManager,
 } from "amazon-chime-sdk-component-library-react";
 import { MeetingSessionConfiguration } from "amazon-chime-sdk-js";
-import type { MeetingFields, MeetingSessionApi } from "../contract";
+import type {
+  JoinOptions,
+  MeetingFields,
+  MeetingSessionApi,
+} from "../contract";
 
 export function buildMeetingSessionConfig(
   meetingFields: MeetingFields,
@@ -28,11 +32,14 @@ export function useMeetingSession(): MeetingSessionApi {
   const meetingManager = useMeetingManager();
 
   const join = useCallback(
-    async (fields: MeetingFields) => {
+    async (fields: MeetingFields, options?: JoinOptions) => {
       await meetingManager.join(buildMeetingSessionConfig(fields), {
         deviceLabels: DeviceLabels.AudioAndVideo,
       });
       await meetingManager.start();
+      // Mute before devices come up; useToggleLocalMute observes this, so the
+      // Mute button shows the muted state right away.
+      if (options?.muted) meetingManager.audioVideo?.realtimeMuteLocalAudio();
       meetingManager.invokeDeviceProvider(DeviceLabels.AudioAndVideo);
     },
     [meetingManager],

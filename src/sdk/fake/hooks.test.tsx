@@ -62,6 +62,21 @@ describe("useMeetingSession", () => {
     expect(state.contentShare).not.toBeNull();
   });
 
+  it("join with muted connects with the microphone off", async () => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, "", "/");
+    const { result } = renderHook(() => useMeetingSession(), { wrapper });
+    let joined: Promise<void> | undefined;
+    act(() => {
+      joined = result.current.join({ meetingId: "fake-meeting-room", attendeeName: "Bot" }, { muted: true });
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FAKE_CONNECT_DELAY_MS);
+      await joined;
+    });
+    expect(fakeStore.getSnapshot()).toMatchObject({ connection: "connected", localMuted: true });
+  });
+
   it("leave resets the room, reports left and forgets the ids", async () => {
     connected();
     const { result } = renderHook(() => useMeetingSession(), { wrapper });

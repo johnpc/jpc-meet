@@ -7,6 +7,7 @@ import {
   INVALID_PIN_MESSAGE,
   MAX_NAME_LENGTH,
   initialAttendeeName,
+  joinsMuted,
   meetingPath,
   sanitizeName,
   useMeeting,
@@ -87,6 +88,39 @@ describe("helpers", () => {
       window.history.replaceState(null, "", "/");
       expect(initialAttendeeName()).toMatch(/^\w+ \w+$/);
     });
+  });
+});
+
+describe("joinsMuted", () => {
+  it("is on for ?muted=1 and ?muted=true", () => {
+    expect(joinsMuted("?muted=1")).toBe(true);
+    expect(joinsMuted("?muted=true")).toBe(true);
+    expect(joinsMuted("?name=TV&muted=1&fake=crowd")).toBe(true);
+  });
+
+  it("accepts the join_muted alias", () => {
+    expect(joinsMuted("?join_muted=1")).toBe(true);
+    expect(joinsMuted("?join_muted=true")).toBe(true);
+  });
+
+  it("is off for ?muted=0, other values, a bare flag and when absent", () => {
+    expect(joinsMuted("?muted=0")).toBe(false);
+    expect(joinsMuted("?muted=false")).toBe(false);
+    expect(joinsMuted("?muted=yes")).toBe(false);
+    expect(joinsMuted("?muted")).toBe(false);
+    expect(joinsMuted("")).toBe(false);
+    expect(joinsMuted("?name=TV")).toBe(false);
+  });
+
+  it("lets an explicit ?muted= win over the alias", () => {
+    expect(joinsMuted("?muted=0&join_muted=1")).toBe(false);
+  });
+
+  it("reads window.location.search by default", () => {
+    window.history.replaceState(null, "", "/?muted=1");
+    expect(joinsMuted()).toBe(true);
+    window.history.replaceState(null, "", "/");
+    expect(joinsMuted()).toBe(false);
   });
 });
 
@@ -184,6 +218,23 @@ describe("useMeeting", () => {
     expect(fakeStore.getSnapshot()).toMatchObject({ connection: "connected", localName: "3D Printer" });
     expect(window.location.pathname).toBe("/abc123");
     expect(window.location.search).toBe("?name=3D%20Printer");
+  });
+
+  it("auto-joins the deep link muted with ?muted=1 and keeps the query in the URL", async () => {
+    window.history.replaceState(null, "", "/abc123?name=3D%20Printer&muted=1");
+    const hook = renderMeeting();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(hook.result.current.session).toEqual({ phase: "joined", meetingId: "abc123", reconnecting: false });
+    expect(fakeStore.getSnapshot()).toMatchObject({ connection: "connected", localName: "3D Printer", localMuted: true });
+    expect(window.location.search).toBe("?name=3D%20Printer&muted=1");
+  });
+
+  it("joins with the microphone on when ?muted= is absent", async () => {
+    const hook = renderMeeting();
+    await joinAndSettle(hook, "abc123");
+    expect(fakeStore.getSnapshot()).toMatchObject({ connection: "connected", localMuted: false });
   });
 
   it("starts with the ?name= display name on the home page too", () => {

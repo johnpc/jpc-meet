@@ -126,7 +126,12 @@ export class FakeMeetingStore {
   }
 
   endMeeting(): void {
-    this.set({ connection: "ended", attendees: [], tiles: [], contentShare: null });
+    this.set({
+      connection: "ended",
+      attendees: [],
+      tiles: [],
+      contentShare: null,
+    });
   }
 
   // ---- roster / tiles --------------------------------------------------
@@ -147,7 +152,9 @@ export class FakeMeetingStore {
 
   removeAttendee(id: string): void {
     const share =
-      this.state.contentShare?.attendeeId === id ? null : this.state.contentShare;
+      this.state.contentShare?.attendeeId === id
+        ? null
+        : this.state.contentShare;
     this.set({
       attendees: this.state.attendees.filter((a) => a.id !== id),
       tiles: this.state.tiles.filter((t) => t.attendeeId !== id),
@@ -161,15 +168,22 @@ export class FakeMeetingStore {
     );
     let tiles = this.state.tiles;
     if (enabled && !hasTile) tiles = [...tiles, this.newTile(id, false)];
-    if (!enabled) tiles = tiles.filter((t) => t.attendeeId !== id || t.isContent);
-    this.set({ tiles, attendees: this.patchStatus(id, { videoEnabled: enabled }) });
+    if (!enabled)
+      tiles = tiles.filter((t) => t.attendeeId !== id || t.isContent);
+    this.set({
+      tiles,
+      attendees: this.patchStatus(id, { videoEnabled: enabled }),
+    });
   }
 
   setAttendeeMuted(id: string, muted: boolean): void {
     this.set({ attendees: this.patchStatus(id, { muted }) });
   }
 
-  private patchStatus(id: string, patch: Partial<AttendeeStatus>): FakeAttendee[] {
+  private patchStatus(
+    id: string,
+    patch: Partial<AttendeeStatus>,
+  ): FakeAttendee[] {
     return this.state.attendees.map((a) =>
       a.id === id ? { ...a, status: { ...a.status, ...patch } } : a,
     );
@@ -181,7 +195,10 @@ export class FakeMeetingStore {
 
   roster(): Roster {
     const roster: Roster = {};
-    if (this.state.connection === "connected" || this.state.connection === "reconnecting") {
+    if (
+      this.state.connection === "connected" ||
+      this.state.connection === "reconnecting"
+    ) {
       roster[this.state.localAttendeeId] = {
         chimeAttendeeId: this.state.localAttendeeId,
         externalUserId: `${this.state.localName}#local`,
@@ -206,6 +223,10 @@ export class FakeMeetingStore {
 
   toggleLocalMute(): void {
     this.set({ localMuted: !this.state.localMuted });
+  }
+
+  setLocalMuted(muted: boolean): void {
+    this.set({ localMuted: muted });
   }
 
   toggleAudio(): void {
@@ -270,7 +291,9 @@ export class FakeMeetingStore {
 
   // ---- live transcription ----------------------------------------------
 
-  subscribeTranscription(handler: (event: TranscriptionEvent) => void): () => void {
+  subscribeTranscription(
+    handler: (event: TranscriptionEvent) => void,
+  ): () => void {
     this.transcriptHandlers.add(handler);
     return () => this.transcriptHandlers.delete(handler);
   }
@@ -292,11 +315,18 @@ export class FakeMeetingStore {
   speak(attendeeId: string, text: string, startMs = 0): string {
     const resultId = `result-${this.nextResult++}`;
     const words = text.split(" ");
-    const partial = words.slice(0, Math.max(1, Math.ceil(words.length / 2))).join(" ");
+    const partial = words
+      .slice(0, Math.max(1, Math.ceil(words.length / 2)))
+      .join(" ");
     const base = { resultId, attendeeId, startMs };
     this.emitTranscription({
       kind: "segment",
-      segment: { ...base, text: partial, isPartial: true, endMs: startMs + 800 },
+      segment: {
+        ...base,
+        text: partial,
+        isPartial: true,
+        endMs: startMs + 800,
+      },
     });
     this.emitTranscription({
       kind: "segment",

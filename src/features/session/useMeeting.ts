@@ -55,6 +55,16 @@ export function initialAttendeeName(
   return clean.length ? clean : fallback();
 }
 
+/**
+ * Whether to join with the microphone muted. `?muted=1` (or `true`; alias
+ * `?join_muted=`) suits people already in a room whose TV has the mic, and bots.
+ */
+export function joinsMuted(search = window.location.search): boolean {
+  const params = new URLSearchParams(search);
+  const value = params.get("muted") ?? params.get("join_muted");
+  return value === "1" || value === "true";
+}
+
 /** Keeps any query string (e.g. the demo `?fake=` scenario) so reloads behave the same. */
 export function meetingPath(
   meetingId: string | null,
@@ -88,7 +98,7 @@ export function useMeeting(): UseMeetingResult {
           meetingPin,
           nameRef.current,
         );
-        await join(fields);
+        await join(fields, { muted: joinsMuted() });
         dispatch({ type: "CONNECTED" });
         rememberMeeting(meetingPin);
         window.history.replaceState(null, "", meetingPath(meetingPin));
