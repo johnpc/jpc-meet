@@ -1545,3 +1545,26 @@ body,
   background: #f2f3f3;
   color: #0f1b2a;
 }
+
+/* ---------- show/hide captions action inside the transcribing badge ---------- */
+.badge-action {
+  margin-left: 4px;
+  padding: 2px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.badge-action:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.badge-action[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+}

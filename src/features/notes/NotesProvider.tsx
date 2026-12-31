@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useState,
   type ReactNode,
 } from "react";
 import { backend, useMeetingSession, useTranscription } from "@meeting-sdk";
@@ -20,6 +21,7 @@ import {
   notesReducer,
   type NotesState,
 } from "./notesMachine";
+import { loadCaptionsVisible, saveCaptionsVisible } from "./captionsStorage";
 
 export interface NotesContextValue {
   transcript: TranscriptState;
@@ -27,6 +29,9 @@ export interface NotesContextValue {
   /** Turn live captions on/off for everyone in the meeting. */
   toggleCaptions: () => Promise<void>;
   dismissCaptionsError: () => void;
+  /** Whether captions overlay the stage on THIS screen while transcription is on (off by default, remembered). */
+  captionsVisible: boolean;
+  setCaptionsVisible: (visible: boolean) => void;
   clearTranscript: () => void;
   /** Summarize the current transcript with the backend model. */
   generateNotes: () => Promise<void>;
@@ -52,6 +57,11 @@ export function NotesProvider({
     initialTranscriptState,
   );
   const [notes, dispatchNotes] = useReducer(notesReducer, initialNotesState);
+  const [captionsVisible, setCaptionsVisibleState] = useState(() => loadCaptionsVisible());
+  const setCaptionsVisible = useCallback((visible: boolean) => {
+    setCaptionsVisibleState(visible);
+    saveCaptionsVisible(visible);
+  }, []);
 
   useEffect(
     () =>
@@ -129,12 +139,14 @@ export function NotesProvider({
       notes,
       toggleCaptions,
       dismissCaptionsError: () => dispatch({ type: "DISMISS_ERROR" }),
+      captionsVisible,
+      setCaptionsVisible,
       clearTranscript: () => dispatch({ type: "CLEAR" }),
       generateNotes,
       transcriptText,
       nameOf,
     }),
-    [transcript, notes, toggleCaptions, generateNotes, transcriptText, nameOf],
+    [transcript, notes, toggleCaptions, captionsVisible, setCaptionsVisible, generateNotes, transcriptText, nameOf],
   );
 
   return (

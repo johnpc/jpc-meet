@@ -27,8 +27,11 @@ describe("NotesPanel", () => {
       </>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
-    expect(screen.getByRole("switch")).toHaveTextContent(
-      "Live captions & transcript",
+    expect(screen.getByTestId("captions-switch")).toHaveTextContent(
+      "Live transcription",
+    );
+    expect(screen.getByTestId("captions-visible-switch")).toHaveTextContent(
+      "Show captions on my screen: Off",
     );
     expect(
       screen.getByRole("heading", { level: 3, name: "Transcript" }),

@@ -8,6 +8,21 @@ import {
 import { CaptionsBar } from "./CaptionsBar";
 import { CaptionsToggle } from "./CaptionsToggle";
 import { emitPartial, emitSegment } from "../../test/transcript";
+import { TranscribingBadge } from "./TranscribingBadge";
+
+/** Captions are opt-in per screen; every test below opts in via the badge. */
+function Captions(): JSX.Element {
+  return (
+    <>
+      <TranscribingBadge />
+      <CaptionsBar />
+    </>
+  );
+}
+
+function showCaptions(): void {
+  fireEvent.click(screen.getByTestId("captions-visibility"));
+}
 
 describe("CaptionsBar", () => {
   it("renders nothing while live captions are off", async () => {
@@ -16,10 +31,22 @@ describe("CaptionsBar", () => {
     expect(screen.queryByTestId("captions-bar")).not.toBeInTheDocument();
   });
 
+  it("stays hidden while transcribing until this screen shows captions", async () => {
+    connectFakeMeeting();
+    await renderInMeetingSettled(<Captions />);
+    act(() => fakeStore.setTranscribing(true));
+    expect(screen.queryByTestId("captions-bar")).not.toBeInTheDocument();
+    showCaptions();
+    expect(screen.getByTestId("captions-bar")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("captions-visibility"));
+    expect(screen.queryByTestId("captions-bar")).not.toBeInTheDocument();
+  });
+
   it("says it is listening until someone talks", async () => {
     connectFakeMeeting();
-    await renderInMeetingSettled(<CaptionsBar />);
+    await renderInMeetingSettled(<Captions />);
     act(() => fakeStore.setTranscribing(true));
+    showCaptions();
     expect(
       screen.getByRole("log", { name: "Live captions" }),
     ).toHaveTextContent("Listening…");
@@ -27,8 +54,9 @@ describe("CaptionsBar", () => {
 
   it("shows the two most recent lines with speaker names, marking partials", async () => {
     const [ada] = connectFakeMeeting({ remotes: [{ name: "Ada Lovelace" }] });
-    await renderInMeetingSettled(<CaptionsBar />);
+    await renderInMeetingSettled(<Captions />);
     act(() => fakeStore.setTranscribing(true));
+    showCaptions();
     act(() => {
       fakeStore.speak(ada, "first thing said");
       fakeStore.speak(fakeStore.getSnapshot().localAttendeeId, "second thing");
@@ -47,8 +75,9 @@ describe("CaptionsBar", () => {
 
   it("styles a partial result until its final arrives", async () => {
     const [ada] = connectFakeMeeting({ remotes: [{ name: "Ada Lovelace" }] });
-    await renderInMeetingSettled(<CaptionsBar />);
+    await renderInMeetingSettled(<Captions />);
     act(() => fakeStore.setTranscribing(true));
+    showCaptions();
     // `speak` emits partial + final back to back; emit a lone partial to see the in-between state.
     act(() => emitPartial(ada, "one two"));
     expect(document.querySelector(".caption-line--partial")).toHaveTextContent(
@@ -69,12 +98,14 @@ describe("CaptionsBar", () => {
     await renderInMeetingSettled(
       <>
         <CaptionsToggle />
-        <CaptionsBar />
+        <Captions />
       </>,
     );
     act(() => fakeStore.setTranscribing(true));
-    fireEvent.click(screen.getByRole("switch"));
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-busy", "true");
+    showCaptions();
+    const transcriptionSwitch = screen.getByTestId("captions-switch");
+    fireEvent.click(transcriptionSwitch);
+    expect(transcriptionSwitch).toHaveAttribute("aria-busy", "true");
     expect(screen.getByTestId("captions-bar")).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByTestId("captions-bar")).not.toBeInTheDocument(),
