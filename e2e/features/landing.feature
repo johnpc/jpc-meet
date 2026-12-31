@@ -44,3 +44,24 @@ Feature: Landing page
   Scenario: Desktop browsers type the PIN instead of scanning
     Given I am on the landing page
     Then I should not see a "Scan QR code" button
+
+  Scenario: Recently joined meetings can be rejoined with one tap, newest first
+    Given I start a meeting with the "pair" scenario
+    When I leave the meeting
+    And I click "Back to home"
+    Then the landing page is shown
+    And the recent meetings list shows the meeting PIN from the URL I just left
+    When I open the deep link for meeting "second-room"
+    And I leave the meeting
+    And I click "Back to home"
+    Then the recent meetings list is ordered "second-room" then the first meeting
+    When I tap the first recent meeting
+    Then I am in the meeting
+    And the URL path is "/second-room"
+
+  Scenario: A recent meeting can be removed
+    Given I open the deep link for meeting "forget-me"
+    When I leave the meeting
+    And I click "Back to home"
+    And I remove "forget-me" from recent meetings
+    Then the recent meetings list is not shown

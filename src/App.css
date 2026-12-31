@@ -1456,3 +1456,92 @@ body,
 .qr-scan-cancel:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+
+/* ---------- recent meetings (landing page) ---------- */
+.recent-meetings {
+  width: 100%;
+}
+
+.recent-meetings__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5f6b7a;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.recent-meetings__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recent-meetings__item {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.recent-meetings__join {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #d5dbdb;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  color: #0f1b2a;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+
+.recent-meetings__join:hover:not(:disabled) {
+  border-color: #047d95;
+  background: #f1fbfd;
+}
+
+.recent-meetings__join:disabled,
+.recent-meetings__forget:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.recent-meetings__pin {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-meetings__when {
+  font-size: 13px;
+  color: #5f6b7a;
+  white-space: nowrap;
+}
+
+.recent-meetings__forget {
+  width: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #5f6b7a;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.recent-meetings__forget:hover:not(:disabled) {
+  background: #f2f3f3;
+  color: #0f1b2a;
+}

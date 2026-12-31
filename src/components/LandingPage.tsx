@@ -15,6 +15,7 @@ import {
 
 import type { JoinIntent } from "../features/session/sessionMachine";
 import { canScanQr, QrScannerModal } from "../features/scan";
+import { RecentMeetings } from "../features/recents";
 
 export type LoadingAction = JoinIntent | null;
 
@@ -242,6 +243,9 @@ export const LandingPage = ({
             </Text>
           </Card>
         </Flex>
+
+        {/* One-tap rejoin for meetings this browser has been in */}
+        <RecentMeetings onJoin={(pin) => void handleJoinMeeting(pin)} disabled={loadingAction !== null} />
 
         {scannerOpen && (
           <QrScannerModal onResult={handleScanned} onCancel={() => setScannerOpen(false)} />

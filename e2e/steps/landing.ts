@@ -69,3 +69,46 @@ Then("I should not see the QR scanner", async ({ page }) => {
 When("the camera sees the TV's QR code", async ({ page }) => {
   await expect(page.getByTestId("qr-video")).toBeVisible();
 });
+
+const recentPins = (page: import("@playwright/test").Page) =>
+  page.getByTestId("recent-meetings").locator(".recent-meetings__pin");
+
+let firstRecentPin = "";
+
+Then(
+  "the recent meetings list shows the meeting PIN from the URL I just left",
+  async ({ page }) => {
+    // The landing page URL is "/" again; the PIN we started lives in the first chip.
+    const first = recentPins(page).first();
+    await expect(first).toHaveText(/^[a-z0-9]{10}$/);
+    firstRecentPin = (await first.textContent()) ?? "";
+  },
+);
+
+Then(
+  "the recent meetings list is ordered {string} then the first meeting",
+  async ({ page }, pin: string) => {
+    await expect(recentPins(page)).toHaveText([pin, firstRecentPin]);
+  },
+);
+
+When("I tap the first recent meeting", async ({ page }) => {
+  await page
+    .getByTestId("recent-meetings")
+    .getByRole("button", { name: /^Rejoin / })
+    .first()
+    .click();
+});
+
+When(
+  "I remove {string} from recent meetings",
+  async ({ page }, pin: string) => {
+    await page
+      .getByRole("button", { name: `Remove ${pin} from recent meetings` })
+      .click();
+  },
+);
+
+Then("the recent meetings list is not shown", async ({ page }) => {
+  await expect(page.getByTestId("recent-meetings")).toHaveCount(0);
+});
