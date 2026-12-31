@@ -8,9 +8,13 @@ Feature: Live captions and AI meeting notes
     Then the transcript is empty
     When I turn live captions on
     Then everyone sees the live transcription badge
+    And the captions bar is hidden
     When "Ada Lovelace" says "Hello everyone, thanks for joining today."
+    Then the transcript lists "Ada Lovelace" saying "Hello everyone, thanks for joining today."
+    When I show captions
     Then the captions show "Hello everyone, thanks for joining today."
-    And the transcript lists "Ada Lovelace" saying "Hello everyone, thanks for joining today."
+    When I hide captions
+    Then the captions bar is hidden
     When I say "Let's ship on Friday."
     Then the transcript lists "You" saying "Let's ship on Friday."
     When I turn live captions off
@@ -20,7 +24,18 @@ Feature: Live captions and AI meeting notes
     Given I start a meeting with the "pair" scenario
     When another participant turns live transcription on
     Then everyone sees the live transcription badge
-    And the captions bar is listening
+    And the captions bar is hidden
+    When I show captions
+    Then the captions bar is listening
+
+  Scenario: Showing captions is remembered on this device
+    Given I start a meeting with the "pair" scenario
+    When another participant turns live transcription on
+    And I show captions
+    Then the captions bar is listening
+    When I open the deep link for meeting "again-room"
+    And another participant turns live transcription on
+    Then the captions bar is listening
 
   Scenario: Generating notes from the transcript
     Given I start a meeting with the "pair" scenario
