@@ -7,6 +7,7 @@ import {
   parseMeetingPinFromPath,
 } from "../../utils/meeting";
 import { generateAttendeeName } from "../../utils/attendee";
+import { rememberMeeting } from "../recents/recentStore";
 import {
   initialSessionState,
   sessionReducer,
@@ -40,7 +41,10 @@ export function sanitizeName(name: string): string {
 }
 
 /** Keeps any query string (e.g. the demo `?fake=` scenario) so reloads behave the same. */
-export function meetingPath(meetingId: string | null, search = window.location.search): string {
+export function meetingPath(
+  meetingId: string | null,
+  search = window.location.search,
+): string {
   return `${meetingId ? `/${meetingId}` : "/"}${search}`;
 }
 
@@ -65,19 +69,27 @@ export function useMeeting(): UseMeetingResult {
       }
       dispatch({ type: "CONNECT", intent, meetingId: meetingPin });
       try {
-        const fields = await backend.getMeetingMetadata(meetingPin, nameRef.current);
+        const fields = await backend.getMeetingMetadata(
+          meetingPin,
+          nameRef.current,
+        );
         await join(fields);
         dispatch({ type: "CONNECTED" });
+        rememberMeeting(meetingPin);
         window.history.replaceState(null, "", meetingPath(meetingPin));
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Failed to join meeting.";
+        const message =
+          err instanceof Error ? err.message : "Failed to join meeting.";
         dispatch({ type: "CONNECT_FAILED", message });
       }
     },
     [join],
   );
 
-  const startMeeting = useCallback(() => joinMeeting(generateMeetingPin(), "start"), [joinMeeting]);
+  const startMeeting = useCallback(
+    () => joinMeeting(generateMeetingPin(), "start"),
+    [joinMeeting],
+  );
 
   const leaveMeeting = useCallback(async () => {
     await leave();
@@ -107,5 +119,13 @@ export function useMeeting(): UseMeetingResult {
     if (pin.length) void joinMeeting(pin, "auto");
   }, [joinMeeting]);
 
-  return { session, attendeeName, setAttendeeName, startMeeting, joinMeeting, leaveMeeting, goHome };
+  return {
+    session,
+    attendeeName,
+    setAttendeeName,
+    startMeeting,
+    joinMeeting,
+    leaveMeeting,
+    goHome,
+  };
 }

@@ -14,6 +14,8 @@ import {
 } from "@aws-amplify/ui-react";
 
 import type { JoinIntent } from "../features/session/sessionMachine";
+import { canScanQr, QrScannerModal } from "../features/scan";
+import { RecentMeetings } from "../features/recents";
 
 export type LoadingAction = JoinIntent | null;
 
@@ -37,6 +39,8 @@ export const LandingPage = ({
   const { tokens } = useTheme();
   const [meetingPin, setMeetingPin] = useState("");
   const [localError, setLocalError] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [showScan] = useState(() => canScanQr());
 
   const handleStartNewMeeting = async () => {
     if (!attendeeName.trim()) {
@@ -47,17 +51,24 @@ export const LandingPage = ({
     await onStartMeeting();
   };
 
-  const handleJoinMeeting = async () => {
+  const handleJoinMeeting = async (pin: string = meetingPin) => {
     if (!attendeeName.trim()) {
       setLocalError("Please enter your name.");
       return;
     }
-    if (!meetingPin.trim()) {
+    if (!pin.trim()) {
       setLocalError("Please enter a meeting PIN.");
       return;
     }
     setLocalError("");
-    await onJoinMeeting(meetingPin.trim(), "join");
+    await onJoinMeeting(pin.trim(), "join");
+  };
+
+  /** A scanned TV code fills the PIN field and joins straight away. */
+  const handleScanned = (pin: string) => {
+    setScannerOpen(false);
+    setMeetingPin(pin);
+    void handleJoinMeeting(pin);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -183,13 +194,28 @@ export const LandingPage = ({
               variation="primary"
               size="large"
               isFullWidth={true}
-              onClick={handleJoinMeeting}
+              onClick={() => void handleJoinMeeting()}
               isLoading={loadingAction === "join"}
               isDisabled={loadingAction !== null}
               loadingText="Joining..."
             >
               Join Meeting
             </Button>
+            {showScan && (
+              <Button
+                variation="link"
+                size="large"
+                isFullWidth={true}
+                className="scan-qr-button"
+                onClick={() => setScannerOpen(true)}
+                isDisabled={loadingAction !== null}
+              >
+                <span aria-hidden="true" className="scan-qr-icon">
+                  ▣
+                </span>
+                Scan QR code
+              </Button>
+            )}
           </Flex>
         </Card>
 
@@ -217,6 +243,13 @@ export const LandingPage = ({
             </Text>
           </Card>
         </Flex>
+
+        {/* One-tap rejoin for meetings this browser has been in */}
+        <RecentMeetings onJoin={(pin) => void handleJoinMeeting(pin)} disabled={loadingAction !== null} />
+
+        {scannerOpen && (
+          <QrScannerModal onResult={handleScanned} onCancel={() => setScannerOpen(false)} />
+        )}
 
         {/* Loading indicator for URL-based auto-join */}
         {loadingAction === "auto" && (
