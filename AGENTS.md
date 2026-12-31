@@ -26,22 +26,23 @@ Read this before changing anything. It is written for coding agents and humans a
 
 ## Map of the code
 
-| Area | Path | Notes |
-|---|---|---|
-| SDK contract | `src/sdk/contract.ts` | The only meeting surface the UI may use. |
-| Real SDK | `src/sdk/chime/` | Amazon Chime SDK React components + Amplify data/storage. |
-| Fake SDK | `src/sdk/fake/` | Deterministic in-memory meeting: canvas "video", scripted roster, `window.__jpcMeetFake` test controls. |
-| Session machine | `src/features/session/` | idle → connecting → joined → left (reason). Owns deep links and the URL. |
-| Layout machine | `src/features/layout/` | grid/spotlight, tile order, pin, tile size, filmstrip ratio; persists prefs. |
-| Stage UI | `src/features/stage/` | Tiles, grid fit, spotlight + splitter, drag/keyboard reorder. |
-| Screen share | `src/features/share/` | Derived share status + user-facing notices (denied/unsupported). |
-| Recording | `src/features/recording/` | idle → starting → recording → stopping → ready. |
-| Panels | `src/features/panels/` | Which side panel is open; unread chat counter. |
-| Rename | `src/features/rename/` | `RenameProvider` + `RenameTrigger`: any place that shows your name opens the rename dialog. |
-| Captions & notes | `src/features/notes/` | `transcriptMachine` (off/starting/on/stopping + merged partial/final lines), `notesMachine`, `NotesProvider`, captions bar, badge, Notes panel. |
-| Backend Lambdas | `amplify/function/` | `startTranscription`, `stopTranscription`, `generateNotes` (Bedrock; prompt in `generateNotes/prompt.ts`), `getNotes`. |
-| Chat / names | `src/hooks/useChat.ts`, `src/context/*` | Data-channel messaging over the SDK. |
-| E2E | `e2e/features/*.feature`, `e2e/steps/*.ts` | Gherkin via playwright-bdd; `fake` fixture drives the meeting. |
+| Area             | Path                                       | Notes                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SDK contract     | `src/sdk/contract.ts`                      | The only meeting surface the UI may use.                                                                                                                                                                                |
+| Real SDK         | `src/sdk/chime/`                           | Amazon Chime SDK React components + Amplify data/storage.                                                                                                                                                               |
+| Fake SDK         | `src/sdk/fake/`                            | Deterministic in-memory meeting: canvas "video", scripted roster, `window.__jpcMeetFake` test controls.                                                                                                                 |
+| Session machine  | `src/features/session/`                    | idle → connecting → joined → left (reason). Owns deep links and the URL.                                                                                                                                                |
+| Layout machine   | `src/features/layout/`                     | grid/spotlight, tile order, pin, tile size, filmstrip ratio; persists prefs. Spotlight source: user pin > content share > auto (follows the speaker).                                                                   |
+| Speaking         | `src/features/speaking/`                   | `speakingMachine` smooths Chime volume flicker (1.5 s hold), picks the active speaker (switch after 1 s quiet, remote over local); `SpeakingProvider` + green tile ring; `useSpotlightFollow` feeds the layout machine. |
+| Stage UI         | `src/features/stage/`                      | Tiles, grid fit, spotlight + splitter, drag/keyboard reorder.                                                                                                                                                           |
+| Screen share     | `src/features/share/`                      | Derived share status + user-facing notices (denied/unsupported).                                                                                                                                                        |
+| Recording        | `src/features/recording/`                  | idle → starting → recording → stopping → ready.                                                                                                                                                                         |
+| Panels           | `src/features/panels/`                     | Which side panel is open; unread chat counter.                                                                                                                                                                          |
+| Rename           | `src/features/rename/`                     | `RenameProvider` + `RenameTrigger`: any place that shows your name opens the rename dialog.                                                                                                                             |
+| Captions & notes | `src/features/notes/`                      | `transcriptMachine` (off/starting/on/stopping + merged partial/final lines), `notesMachine`, `NotesProvider`, captions bar, badge, Notes panel.                                                                         |
+| Backend Lambdas  | `amplify/function/`                        | `startTranscription`, `stopTranscription`, `generateNotes` (Bedrock; prompt in `generateNotes/prompt.ts`), `getNotes`.                                                                                                  |
+| Chat / names     | `src/hooks/useChat.ts`, `src/context/*`    | Data-channel messaging over the SDK.                                                                                                                                                                                    |
+| E2E              | `e2e/features/*.feature`, `e2e/steps/*.ts` | Gherkin via playwright-bdd; `fake` fixture drives the meeting.                                                                                                                                                          |
 
 `@meeting-sdk` is a Vite alias (`vite.config.ts`): prod → `src/sdk/chime`, `VITE_FAKE_BACKEND=1`
 and vitest → `src/sdk/fake`. Both export the same names; `export const sdk: MeetingSdk` in
@@ -57,7 +58,8 @@ each index is the compile-time proof.
   `.setConnection("reconnecting" | "failed" | "ended" | …)`, `.endMeeting()`,
   `.receive(topic, json)` to inject a peer data message, `.setTranscribing(true)` to flip
   meeting-wide captions as another participant would, `.speak(attendeeId, text)` to emit a
-  partial then a final transcript segment, `.state()` to inspect.
+  partial then a final transcript segment, `.setSpeaking(attendeeId, true|false)` to send one raw
+  microphone-activity update (muted attendees only ever report muted), `.state()` to inspect.
 - Unit tests: `renderInMeeting(ui)` + `connectFakeMeeting({...})` from `src/test/meeting.tsx`;
   the store is reset before every test (`src/test/setup.ts`).
 - Timings are fixed and short (`FAKE_JOIN_DELAY_MS`, `FAKE_CONNECT_DELAY_MS`). Tests wait on

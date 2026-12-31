@@ -109,6 +109,21 @@ export interface TranscriptionApi {
   subscribe: (handler: (event: TranscriptionEvent) => void) => () => void;
 }
 
+/**
+ * Raw microphone activity for one attendee. "speaking" flickers several times
+ * a second while someone talks (Chime volume updates), so the UI smooths it
+ * (see src/features/speaking). "muted" means the ring must go dark at once.
+ */
+export type SpeakingLevel = "speaking" | "quiet" | "muted";
+
+export interface SpeakingApi {
+  /** Per-attendee activity, local attendee included. Returns an unsubscribe. */
+  subscribe: (
+    attendeeId: string,
+    handler: (level: SpeakingLevel) => void,
+  ) => () => void;
+}
+
 export interface MeetingBackend {
   /** Live captions for everyone in the meeting (Amazon Transcribe via Chime). */
   startTranscription: (meetingId: string) => Promise<void>;
@@ -155,6 +170,7 @@ export interface MeetingSdk {
   useContentShare: () => ContentShareApi;
   useDataMessaging: () => DataMessagingApi;
   useTranscription: () => TranscriptionApi;
+  useSpeaking: () => SpeakingApi;
   backend: MeetingBackend;
   LocalVideo: ComponentType;
   RemoteVideo: ComponentType<RemoteVideoProps>;

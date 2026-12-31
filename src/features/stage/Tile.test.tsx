@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { LayoutProbe, LayoutSeed, readLayout } from "../../test/layout";
-import { connectFakeMeeting, renderInMeeting, renameCalls } from "../../test/meeting";
+import { connectFakeMeeting, fakeStore, renderInMeeting, renameCalls } from "../../test/meeting";
 import type { LayoutEvent } from "../layout/layoutMachine";
 import type { StageTile } from "./stageTiles";
 import { Tile } from "./Tile";
@@ -90,6 +90,31 @@ describe("Tile", () => {
   it("other people's nameplates are not rename buttons", () => {
     renderTile();
     expect(screen.queryByRole("button", { name: "Change your name" })).not.toBeInTheDocument();
+  });
+
+  describe("speaking ring", () => {
+    it("lights up while its attendee talks and goes dark when they mute", () => {
+      const tile = renderTile();
+      expect(tile).not.toHaveAttribute("data-speaking");
+      act(() => fakeStore.setSpeaking("attendee-1", true));
+      expect(tile.className).toBe("tile tile--grid tile--attendee tile--speaking");
+      expect(tile).toHaveAttribute("data-speaking", "true");
+      act(() => fakeStore.setAttendeeMuted("attendee-1", true));
+      expect(tile).not.toHaveAttribute("data-speaking");
+    });
+
+    it("lights up your own tile too", () => {
+      const tile = renderTile({ tile: me, index: 0 });
+      act(() => fakeStore.setSpeaking("attendee-local", true));
+      expect(tile).toHaveAttribute("data-speaking", "true");
+    });
+
+    it("never rings the content tile, even while the presenter talks", () => {
+      const tile = renderTile({ tile: screenTile, index: 2 });
+      act(() => fakeStore.setSpeaking("attendee-1", true));
+      expect(tile).not.toHaveAttribute("data-speaking");
+      expect(tile.className).not.toContain("tile--speaking");
+    });
   });
 
   it("applies the inline style the layout computed", () => {

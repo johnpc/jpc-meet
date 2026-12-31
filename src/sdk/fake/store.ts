@@ -3,6 +3,7 @@ import type {
   ConnectionStatus,
   DataMessageHandler,
   Roster,
+  SpeakingLevel,
   TranscriptionEvent,
 } from "../contract";
 
@@ -77,6 +78,10 @@ export class FakeMeetingStore {
   private listeners = new Set<Listener>();
   private topics = new Map<string, DataMessageHandler>();
   private transcriptHandlers = new Set<(event: TranscriptionEvent) => void>();
+  private speakingHandlers = new Map<
+    string,
+    Set<(level: SpeakingLevel) => void>
+  >();
   private nextTileId = 1;
   private nextAttendee = 1;
   private nextResult = 1;
@@ -97,6 +102,7 @@ export class FakeMeetingStore {
     this.state = initialFakeState();
     this.topics.clear();
     this.transcriptHandlers.clear();
+    this.speakingHandlers.clear();
     this.nextTileId = 1;
     this.nextAttendee = 1;
     this.nextResult = 1;
@@ -178,6 +184,7 @@ export class FakeMeetingStore {
 
   setAttendeeMuted(id: string, muted: boolean): void {
     this.set({ attendees: this.patchStatus(id, { muted }) });
+    if (muted) this.emitSpeaking(id, "muted");
   }
 
   private patchStatus(
@@ -222,11 +229,12 @@ export class FakeMeetingStore {
   }
 
   toggleLocalMute(): void {
-    this.set({ localMuted: !this.state.localMuted });
+    this.setLocalMuted(!this.state.localMuted);
   }
 
   setLocalMuted(muted: boolean): void {
     this.set({ localMuted: muted });
+    if (muted) this.emitSpeaking(this.state.localAttendeeId, "muted");
   }
 
   toggleAudio(): void {
@@ -333,6 +341,42 @@ export class FakeMeetingStore {
       segment: { ...base, text, isPartial: false, endMs: startMs + 1600 },
     });
     return resultId;
+  }
+
+  // ---- microphone activity ---------------------------------------------
+
+  subscribeSpeaking(
+    attendeeId: string,
+    handler: (level: SpeakingLevel) => void,
+  ): () => void {
+    const handlers = this.speakingHandlers.get(attendeeId) ?? new Set();
+    handlers.add(handler);
+    this.speakingHandlers.set(attendeeId, handlers);
+    return () => {
+      handlers.delete(handler);
+    };
+  }
+
+  private emitSpeaking(attendeeId: string, level: SpeakingLevel): void {
+    this.speakingHandlers.get(attendeeId)?.forEach((h) => h(level));
+  }
+
+  isMuted(attendeeId: string): boolean {
+    if (attendeeId === this.state.localAttendeeId) return this.state.localMuted;
+    return (
+      this.state.attendees.find((a) => a.id === attendeeId)?.status.muted ??
+      false
+    );
+  }
+
+  /**
+   * One raw volume update, as Chime would deliver it: "speaking" while the
+   * attendee makes sound, "quiet" between words. A muted attendee only ever
+   * reports "muted", so they never light up.
+   */
+  setSpeaking(attendeeId: string, speaking: boolean): void {
+    if (this.isMuted(attendeeId)) return this.emitSpeaking(attendeeId, "muted");
+    this.emitSpeaking(attendeeId, speaking ? "speaking" : "quiet");
   }
 
   saveNotes(notes: string): void {

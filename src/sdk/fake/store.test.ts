@@ -348,6 +348,67 @@ describe("FakeMeetingStore", () => {
     });
   });
 
+  describe("microphone activity", () => {
+    it("emits speaking / quiet to subscribers of that attendee only", () => {
+      const ada = store.addAttendee("Ada", false);
+      const grace = store.addAttendee("Grace", false);
+      const onAda = vi.fn();
+      const onGrace = vi.fn();
+      store.subscribeSpeaking(ada, onAda);
+      store.subscribeSpeaking(grace, onGrace);
+      store.setSpeaking(ada, true);
+      store.setSpeaking(ada, false);
+      expect(onAda.mock.calls.map((c) => c[0])).toEqual(["speaking", "quiet"]);
+      expect(onGrace).not.toHaveBeenCalled();
+    });
+
+    it("a muted attendee only ever reports muted, and muting announces itself", () => {
+      const ada = store.addAttendee("Ada", false);
+      const handler = vi.fn();
+      store.subscribeSpeaking(ada, handler);
+      store.setAttendeeMuted(ada, true);
+      store.setSpeaking(ada, true);
+      store.setAttendeeMuted(ada, false);
+      store.setSpeaking(ada, true);
+      expect(handler.mock.calls.map((c) => c[0])).toEqual([
+        "muted",
+        "muted",
+        "speaking",
+      ]);
+    });
+
+    it("covers the local attendee, including mute toggles", () => {
+      const handler = vi.fn();
+      store.subscribeSpeaking(LOCAL_ATTENDEE_ID, handler);
+      store.setSpeaking(LOCAL_ATTENDEE_ID, true);
+      store.toggleLocalMute();
+      store.setSpeaking(LOCAL_ATTENDEE_ID, true);
+      store.toggleLocalMute();
+      store.setSpeaking(LOCAL_ATTENDEE_ID, true);
+      expect(handler.mock.calls.map((c) => c[0])).toEqual([
+        "speaking",
+        "muted",
+        "muted",
+        "speaking",
+      ]);
+      expect(store.isMuted("nobody")).toBe(false);
+    });
+
+    it("unsubscribe stops delivery, reset forgets everyone, unknown ids are harmless", () => {
+      const ada = store.addAttendee("Ada", false);
+      const handler = vi.fn();
+      const unsubscribe = store.subscribeSpeaking(ada, handler);
+      unsubscribe();
+      store.setSpeaking(ada, true);
+      expect(handler).not.toHaveBeenCalled();
+      store.subscribeSpeaking(ada, handler);
+      store.reset();
+      store.setSpeaking(ada, true);
+      expect(() => store.setSpeaking("ghost", true)).not.toThrow();
+      expect(handler).not.toHaveBeenCalled();
+    });
+  });
+
   describe("live transcription", () => {
     it("setTranscribing flips the meeting-wide flag and broadcasts the status", () => {
       const handler = vi.fn();

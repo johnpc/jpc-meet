@@ -52,6 +52,8 @@ describe("chime meeting sdk entry point", () => {
       "useAttendeeStatus",
       "useContentShare",
       "useDataMessaging",
+      "useTranscription",
+      "useSpeaking",
       "backend",
       "LocalVideo",
       "RemoteVideo",

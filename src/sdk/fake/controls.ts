@@ -22,6 +22,8 @@ export interface FakeControls {
   setTranscribing: (on: boolean) => void;
   /** Have an attendee say something; emits a partial then a final segment. */
   speak: (attendeeId: string, text: string, startMs?: number) => string;
+  /** One raw microphone-activity update for an attendee (local id included). */
+  setSpeaking: (attendeeId: string, speaking: boolean) => void;
 }
 
 declare global {
@@ -30,7 +32,10 @@ declare global {
   }
 }
 
-export function createFakeControls(store: FakeMeetingStore, scenario: ScenarioName): FakeControls {
+export function createFakeControls(
+  store: FakeMeetingStore,
+  scenario: ScenarioName,
+): FakeControls {
   return {
     scenario,
     state: () => store.getSnapshot(),
@@ -45,11 +50,17 @@ export function createFakeControls(store: FakeMeetingStore, scenario: ScenarioNa
     endMeeting: () => store.endMeeting(),
     receive: (topic, text) => store.receive(topic, text),
     setTranscribing: (on) => store.setTranscribing(on),
-    speak: (attendeeId, text, startMs) => store.speak(attendeeId, text, startMs),
+    speak: (attendeeId, text, startMs) =>
+      store.speak(attendeeId, text, startMs),
+    setSpeaking: (attendeeId, speaking) =>
+      store.setSpeaking(attendeeId, speaking),
   };
 }
 
-export function installFakeControls(store: FakeMeetingStore, scenario: ScenarioName): FakeControls {
+export function installFakeControls(
+  store: FakeMeetingStore,
+  scenario: ScenarioName,
+): FakeControls {
   const controls = createFakeControls(store, scenario);
   window.__jpcMeetFake = controls;
   return controls;

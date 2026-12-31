@@ -5,6 +5,7 @@ import type { StageTile } from "./stageTiles";
 import { TileMedia } from "./TileMedia";
 import { TileToolbar } from "./TileToolbar";
 import { RenameTrigger } from "../rename/RenameTrigger";
+import { useSpeakingContext } from "../speaking/SpeakingContext";
 import type { DragHandlers } from "./useDragReorder";
 
 interface TileProps {
@@ -32,6 +33,8 @@ export function Tile({
   dragState,
 }: TileProps): JSX.Element {
   const { dispatch } = useLayoutContext();
+  const speaking = useSpeakingContext();
+  const isSpeaking = tile.kind !== "content" && speaking.isSpeaking(tile.attendeeId);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.target !== e.currentTarget) return;
@@ -54,6 +57,7 @@ export function Tile({
     `tile--${variant}`,
     `tile--${tile.kind}`,
     isSpotlight ? "tile--spotlight" : "",
+    isSpeaking ? "tile--speaking" : "",
     tile.paused ? "tile--paused" : "",
     dragState ? `tile--${dragState}` : "",
   ]
@@ -71,6 +75,7 @@ export function Tile({
       data-testid="stage-tile"
       data-tile-key={tile.key}
       data-tile-kind={tile.kind}
+      data-speaking={isSpeaking ? "true" : undefined}
       onKeyDown={onKeyDown}
       onDoubleClick={() =>
         dispatch(

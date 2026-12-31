@@ -82,3 +82,19 @@ Feature: Arranging and resizing video tiles
     When I switch the layout to "Spotlight"
     And I drag the filmstrip splitter 200 pixels toward the stage
     Then the filmstrip ratio is greater than 30 percent
+
+  Scenario: The speaking ring lights up and the spotlight follows the speaker
+    Given I start a meeting with the "crowd" scenario
+    When I switch the layout to "Spotlight"
+    And "Grace Hopper" starts speaking
+    Then the tile named "Grace Hopper" shows the speaking ring
+    And the spotlight shows "Grace Hopper"
+    And the spotlight follows the speaker
+    When "Grace Hopper" stops speaking
+    And "Linus Torvalds" starts speaking
+    Then the spotlight shows "Linus Torvalds"
+    And the tile named "Grace Hopper" does not show the speaking ring
+    When I pin the tile named "Ada Lovelace"
+    And "Margaret Hamilton" starts speaking
+    Then the spotlight shows "Ada Lovelace"
+    And the spotlight is pinned

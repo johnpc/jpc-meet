@@ -20,6 +20,7 @@ import {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useSpeaking,
   useTranscription,
 } from "./hooks";
 
@@ -45,6 +46,7 @@ export {
   useMeetingSession,
   useRemoteVideoTiles,
   useRoster,
+  useSpeaking,
   useTranscription,
 };
 
@@ -62,6 +64,7 @@ export const sdk: MeetingSdk = {
   useContentShare,
   useDataMessaging,
   useTranscription,
+  useSpeaking,
   backend,
   LocalVideo,
   RemoteVideo,

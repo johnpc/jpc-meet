@@ -8,6 +8,9 @@ Dead-simple, zero-auth video conferencing. Live at [https://meet.jpc.io](https:/
 - Arrange the call your way: grid or spotlight, pin anyone (double-click or the pin button),
   drag tiles or use the arrow buttons/keys to reorder, pick tile size (Fit / S / M / L), and
   drag the splitter to resize the filmstrip. Preferences persist.
+- See who is talking: a green ring around the speaker's tile (yours too). In spotlight the big
+  tile follows the conversation, switching only once the current speaker has paused, unless
+  you pinned someone or a screen is being shared.
 - Chat with reactions, a people panel with invite link, recording to S3, and honest lifecycle
   screens (left / ended / connection lost / reconnecting).
 - Rename yourself mid-call by clicking your name on your tile or in the People panel; the
