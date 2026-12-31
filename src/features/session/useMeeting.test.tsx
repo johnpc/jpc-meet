@@ -3,7 +3,14 @@ import { act, renderHook } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import { backend } from "@meeting-sdk";
 import { MeetingProviders, fakeStore } from "../../test/meeting";
-import { INVALID_PIN_MESSAGE, meetingPath, sanitizeName, useMeeting } from "./useMeeting";
+import {
+  INVALID_PIN_MESSAGE,
+  MAX_NAME_LENGTH,
+  initialAttendeeName,
+  meetingPath,
+  sanitizeName,
+  useMeeting,
+} from "./useMeeting";
 
 type Hook = ReturnType<typeof renderHook<ReturnType<typeof useMeeting>, void>>;
 
@@ -42,6 +49,44 @@ describe("helpers", () => {
     expect(meetingPath(null, "?fake=crowd")).toBe("/?fake=crowd");
     window.history.replaceState(null, "", "/?fake=solo");
     expect(meetingPath("abc")).toBe("/abc?fake=solo");
+  });
+
+  describe("initialAttendeeName", () => {
+    const fallback = (): string => "Random Animal";
+
+    it("uses the ?name= query parameter, URL-decoded and trimmed", () => {
+      expect(initialAttendeeName("?name=3D%20Printer", fallback)).toBe("3D Printer");
+      expect(initialAttendeeName("?fake=crowd&name=+Living+Room+TV+", fallback)).toBe("Living Room TV");
+    });
+
+    it("falls back to a generated name when the parameter is absent", () => {
+      expect(initialAttendeeName("", fallback)).toBe("Random Animal");
+      expect(initialAttendeeName("?fake=crowd", fallback)).toBe("Random Animal");
+    });
+
+    it("falls back when the parameter is empty or only whitespace", () => {
+      expect(initialAttendeeName("?name=", fallback)).toBe("Random Animal");
+      expect(initialAttendeeName("?name=%20%20", fallback)).toBe("Random Animal");
+    });
+
+    it("strips '#' like a manual rename and falls back if nothing is left", () => {
+      expect(initialAttendeeName("?name=Ada%231%232", fallback)).toBe("Ada12");
+      expect(initialAttendeeName("?name=%23%23", fallback)).toBe("Random Animal");
+    });
+
+    it(`caps the name at ${MAX_NAME_LENGTH} characters`, () => {
+      const long = "x".repeat(MAX_NAME_LENGTH + 10);
+      expect(initialAttendeeName(`?name=${long}`, fallback)).toBe("x".repeat(MAX_NAME_LENGTH));
+      const padded = `${"y".repeat(MAX_NAME_LENGTH - 1)}%20z`;
+      expect(initialAttendeeName(`?name=${padded}`, fallback)).toBe("y".repeat(MAX_NAME_LENGTH - 1));
+    });
+
+    it("reads window.location.search and generates a name by default", () => {
+      window.history.replaceState(null, "", "/?name=Kiosk");
+      expect(initialAttendeeName()).toBe("Kiosk");
+      window.history.replaceState(null, "", "/");
+      expect(initialAttendeeName()).toMatch(/^\w+ \w+$/);
+    });
   });
 });
 
@@ -125,6 +170,27 @@ describe("useMeeting", () => {
     });
     expect(metadata).toHaveBeenCalledTimes(1);
     expect(hook.result.current.session).toEqual({ phase: "joined", meetingId: "abc123", reconnecting: false });
+  });
+
+  it("auto-joins the deep link under the ?name= display name and keeps the query in the URL", async () => {
+    window.history.replaceState(null, "", "/abc123?name=3D%20Printer");
+    const hook = renderMeeting();
+    expect(hook.result.current.attendeeName).toBe("3D Printer");
+    expect(hook.result.current.session).toEqual({ phase: "connecting", intent: "auto", meetingId: "abc123" });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(hook.result.current.session).toEqual({ phase: "joined", meetingId: "abc123", reconnecting: false });
+    expect(fakeStore.getSnapshot()).toMatchObject({ connection: "connected", localName: "3D Printer" });
+    expect(window.location.pathname).toBe("/abc123");
+    expect(window.location.search).toBe("?name=3D%20Printer");
+  });
+
+  it("starts with the ?name= display name on the home page too", () => {
+    window.history.replaceState(null, "", "/?name=Lobby%20TV");
+    const hook = renderMeeting();
+    expect(hook.result.current.attendeeName).toBe("Lobby TV");
+    expect(hook.result.current.session.phase).toBe("idle");
   });
 
   it("does not auto-join from the home page", () => {
