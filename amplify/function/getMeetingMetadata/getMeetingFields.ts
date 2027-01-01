@@ -6,8 +6,14 @@ import { listMeetingByMeetingName } from "../graphql/queries";
 import { createMeeting } from "../graphql/mutations";
 import {
   ChimeSDKMeetings,
+  ContentResolution,
   CreateMeetingCommand,
+  VideoResolution,
 } from "@aws-sdk/client-chime-sdk-meetings";
+
+// Chime caps FHD meetings at 25 attendees and rejects FHD unless an explicit
+// Attendee.MaxCount is supplied alongside it.
+const FHD_MAX_ATTENDEES = 25;
 
 export type MeetingFields = {
   externalMeetingId: string | undefined | null;
@@ -65,6 +71,11 @@ const createChimeMeeting = async (
       ClientRequestToken: meetingName || uuidv4(),
       MediaRegion: env.AWS_REGION,
       ExternalMeetingId: uuidv4(),
+      MeetingFeatures: {
+        Video: { MaxResolution: VideoResolution.FHD },
+        Content: { MaxResolution: ContentResolution.FHD },
+        Attendee: { MaxCount: FHD_MAX_ATTENDEES },
+      },
     }),
   );
 
